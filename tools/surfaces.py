@@ -1,4 +1,5 @@
 """Generate individual pore fields and specular response in hm08 UV space."""
+import argparse
 import gzip
 import json
 from pathlib import Path
@@ -10,7 +11,11 @@ out = Path('public')
 db = json.load(gzip.open(out/'mesh.gz'))
 skin = db['parts']['skin']
 v = np.frombuffer(gzip.open(out/'shapes.gz').read(),'<f4').reshape(-1,db['count'],3)[0]
-size = 2048
+parser=argparse.ArgumentParser()
+parser.add_argument('--portrait',action='store_true')
+portrait=parser.parse_args().portrait
+size=4096 if portrait else 2048
+suffix='_4k' if portrait else ''
 tri = np.array(skin['idx']).reshape(-1,3)
 uv = np.array(skin['uv']).reshape(-1,2) * [size,-size]+[0,size]
 x,y,z = v[skin['src']][tri].mean(1).T
@@ -43,9 +48,14 @@ pits=(seeds>.94).astype('f')*(.35+.65*rng.random(mask.shape,dtype='f'))
 pores=blur(pits,1.3)*2.1-blur(pits,.53)*3.3
 creases=np.maximum(0,noise((1.1,3))-.88)
 height=(pores+.074*noise(.57)-.14*creases+.075*noise(2.4))*mask
+if portrait:
+    # Preserve the larger creases under the high frequency pore field.
+    fine=np.maximum(0,noise((1.2,6))-.85)
+    grooves=blur(fine,1.8)-fine
+    height=(.72*height+mask*(.19*grooves+.085*noise(4.2)))
 dy,dx=np.gradient(height)
 normal=np.stack((-dx,dy,np.ones_like(dy)),axis=2)
 normal/=np.linalg.norm(normal,axis=2,keepdims=True)
-Image.fromarray(((normal+1)*127.5).astype('uint8')).save(out/'skin_normal.jpg',quality=95,subsampling=0)
+Image.fromarray(((normal+1)*127.5).astype('uint8')).save(out/f'skin_normal{suffix}.jpg',quality=95,subsampling=0)
 rough=np.clip(.92-.39*spec+.045*noise(3)+.032*noise(12)-.10*pores,0,1)
-Image.fromarray((rough*255).astype('uint8')).save(out/'skin_rough.jpg',quality=91)
+Image.fromarray((rough*255).astype('uint8')).save(out/f'skin_rough{suffix}.jpg',quality=91)

@@ -146,16 +146,17 @@ export async function initialize() {
     if (iris) maps[1] = iris;
     const pigment = await complexion(maps[0], p, load);
     if (pigment) maps[0] = pigment;
+    const suffix = p.surfaceQuality === "portrait" ? "_4k" : "";
     const normals = await Promise.all(
       items.map(([label, id]) =>
         label === "Skin"
-          ? load("skin_normal.jpg")
+          ? load("skin_normal" + suffix + ".jpg")
           : ["Boots", "Outfit"].includes(label) && id !== "male_elegantsuit01"
             ? load(id + "_normal.jpg")
             : null,
       ),
     );
-    const roughness = await load("skin_rough.jpg");
+    const roughness = await load("skin_rough" + suffix + ".jpg");
     let guides;
     if (p.hair !== "none" && p.fibres > 0) {
       if (!atlas.has(p.hair))

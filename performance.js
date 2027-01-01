@@ -39,6 +39,7 @@ export const defaults = {
   stubble: 0,
   freckles: 0,
   pores: 55,
+  surfaceQuality: "standard",
   gloss: 38,
   flush: 40,
 };

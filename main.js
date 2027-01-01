@@ -115,6 +115,7 @@ const panels = {
         ["Porcelain", "Sand", "Umber", "Espresso", "Honey", "Weathered"],
       ],
       ["tone", "Skin tint", "color"],
+      ["surfaceQuality", "Skin detail", { standard: "2K", portrait: "4K" }],
       ["pores", "Microrelief", 0, 100],
       ["gloss", "Skin sheen", 0, 100],
       ["flush", "Cheek warmth", 0, 100],
