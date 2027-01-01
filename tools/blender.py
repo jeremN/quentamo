@@ -223,46 +223,58 @@ if 'Fibres' in bpy.data.objects:
     bpy.context.view_layer.update()
     rig.data.pose_position='POSE'
     bpy.context.view_layer.update()
-    # The GLB ribbons and cap share animated morph channels. Transfer the
-    # centreline deltas to each native child strand with driven geometry nodes.
+    # Sample the evaluated GLB ribbon in Groom space. This includes bone
+    # deformation, animated shape keys and manual poses made in Blender.
     if mesh.shape_keys and 'TailLeft' in mesh.shape_keys.key_blocks:
         graph=bpy.data.node_groups.new('Tail dynamics','GeometryNodeTree')
         graph.interface.new_socket(name='Geometry',in_out='INPUT',socket_type='NodeSocketGeometry')
         graph.interface.new_socket(name='Geometry',in_out='OUTPUT',socket_type='NodeSocketGeometry')
         mod=strands.modifiers.new('Tail dynamics','NODES')
         mod.node_group=graph
-        previous=graph.nodes.new('NodeGroupInput')
-        previous.location=(-300,300)
-        for i,key in enumerate(('TailLeft','TailRight','TailLift')):
-            block=mesh.shape_keys.key_blocks[key]
-            changed=np.empty_like(coords)
-            block.data.foreach_get('co',changed)
-            delta=(changed-coords).reshape(count,9,2,3).mean(axis=2)
-            offset=curves.attributes.new(key,'FLOAT_VECTOR','POINT')
-            offset.data.foreach_set('vector',np.repeat(delta[:,None],children,axis=1).ravel())
-            field=graph.nodes.new('GeometryNodeInputNamedAttribute')
-            field.data_type='FLOAT_VECTOR'
-            field.inputs['Name'].default_value=key
-            field.location=(330*i,-310)
-            scale=graph.nodes.new('ShaderNodeVectorMath')
-            scale.operation='SCALE'
-            scale.location=(330*i,-50)
-            graph.links.new(field.outputs['Attribute'],scale.inputs[0])
-            driver=scale.inputs['Scale'].driver_add('default_value').driver
-            driver.type='AVERAGE'
-            var=driver.variables.new()
-            var.type='SINGLE_PROP'
-            var.targets[0].id_type='KEY'
-            var.targets[0].id=mesh.shape_keys
-            var.targets[0].data_path=block.path_from_id('value')
-            move=graph.nodes.new('GeometryNodeSetPosition')
-            move.location=(330*i,300)
-            graph.links.new(previous.outputs['Geometry'],move.inputs['Geometry'])
-            graph.links.new(scale.outputs['Vector'],move.inputs['Offset'])
-            previous=move
-        output=graph.nodes.new('NodeGroupOutput')
-        output.location=(990,300)
-        graph.links.new(previous.outputs['Geometry'],output.inputs['Geometry'])
+        def node(kind,x,y):
+            item=graph.nodes.new(kind)
+            item.location=(x,y)
+            return item
+        link=graph.links.new
+        source=node('NodeGroupInput',-40,460)
+        info=node('GeometryNodeObjectInfo',-980,280)
+        info.transform_space='RELATIVE'
+        info.inputs['Object'].default_value=fibres
+        position=node('GeometryNodeInputPosition',-980,-10)
+        ids=np.repeat(np.arange(count*9,dtype=np.int32).reshape(count,1,9),children,axis=1).ravel()*2
+        midpoint=node('ShaderNodeVectorMath',-160,140)
+        midpoint.operation='ADD'
+        for side in range(2):
+            key='Ribbon edge '+str(side)
+            attr=curves.attributes.new(key,'INT','POINT')
+            attr.data.foreach_set('value',ids+side)
+            index=node('GeometryNodeInputNamedAttribute',-760,-80-side*300)
+            index.data_type='INT'
+            index.inputs['Name'].default_value=key
+            sample=node('GeometryNodeSampleIndex',-500,210-side*360)
+            sample.data_type='FLOAT_VECTOR'
+            sample.domain='POINT'
+            link(info.outputs['Geometry'],sample.inputs['Geometry'])
+            link(position.outputs['Position'],sample.inputs['Value'])
+            link(index.outputs['Attribute'],sample.inputs['Index'])
+            link(sample.outputs['Value'],midpoint.inputs[side])
+        half=node('ShaderNodeVectorMath',40,140)
+        half.operation='SCALE'
+        half.inputs['Scale'].default_value=.5
+        link(midpoint.outputs['Vector'],half.inputs[0])
+        rest=curves.attributes.new('Rest guide','FLOAT_VECTOR','POINT')
+        rest.data.foreach_set('vector',np.repeat(spine[:,None],children,axis=1).ravel())
+        base=node('GeometryNodeInputNamedAttribute',40,-120)
+        base.data_type='FLOAT_VECTOR'
+        base.inputs['Name'].default_value='Rest guide'
+        delta=node('ShaderNodeVectorMath',260,140)
+        delta.operation='SUBTRACT'
+        link(half.outputs['Vector'],delta.inputs[0])
+        link(base.outputs['Attribute'],delta.inputs[1])
+        move=node('GeometryNodeSetPosition',490,440)
+        link(source.outputs['Geometry'],move.inputs['Geometry'])
+        link(delta.outputs['Vector'],move.inputs['Offset'])
+        link(move.outputs['Geometry'],node('NodeGroupOutput',720,440).inputs['Geometry'])
     # Leave the original skinned ribbons available for game export.
     fibres.hide_render=True
     fibres.hide_set(True)
