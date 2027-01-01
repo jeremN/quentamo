@@ -1,3 +1,4 @@
+import { groom } from "./groom.js";
 import { muscleShapes } from "./muscle.js";
 import { registerAnatomy, anatomyGains } from "./anatomy.js";
 import { faceLayers, attachFace, garment, performer } from "./performance.js";
@@ -10,6 +11,7 @@ async function unzip(name) {
   if (r.headers.get("content-encoding") === "gzip") return r;
   return new Response(r.body.pipeThrough(new DecompressionStream("gzip")));
 }
+const atlas = new Map();
 const loader = new T.TextureLoader(),
   cache = new Map();
 function load(file) {
@@ -140,6 +142,17 @@ export async function initialize() {
             : null,
       ),
     );
+    let guides;
+    if (p.hair !== "none" && p.fibres > 0) {
+      if (!atlas.has(p.hair))
+        atlas.set(
+          p.hair,
+          unzip(p.hair + ".guides")
+            .then((r) => r.arrayBuffer())
+            .then((b) => new Uint16Array(b)),
+        );
+      guides = await atlas.get(p.hair);
+    }
     const { pos, factor } = sculpt(p);
     const layers = faceLayers(detail.faces, p, db.count, factor);
     const center = (ids) =>
@@ -318,6 +331,10 @@ export async function initialize() {
       mesh.bind(skeleton, new T.Matrix4());
       mesh.frustumCulled = false;
       group.add(mesh);
+      if (label === "Hair" && guides) {
+        const fibres = groom(mesh, guides, p, rig);
+        if (fibres) group.add(fibres);
+      }
     });
     const { pose, clip, reset } = performer(group, rig, p, wasm);
     return {

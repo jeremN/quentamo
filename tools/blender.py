@@ -175,7 +175,62 @@ if showcase:
 if 'Hair' in bpy.data.objects:
     hair=next(n for n in bpy.data.objects['Hair'].active_material.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
     hair.inputs['Anisotropic'].default_value=.5
-    hair.inputs['Specular IOR Level'].default_value=.23
+    hair.inputs['Specular IOR Level'].default_value=.095
+# The GLB carries skinned tapered ribbons. For Cycles use their centrelines
+# to seed editable hair curves with coherent neighbouring strands.
+if 'Fibres' in bpy.data.objects:
+    import numpy as np
+    fibres=bpy.data.objects['Fibres']
+    mesh=fibres.data
+    count=len(mesh.vertices)//18
+    assert len(mesh.vertices)==count*18
+    coords=np.empty(len(mesh.vertices)*3,dtype=np.float32)
+    mesh.vertices.foreach_get('co',coords)
+    pairs=coords.reshape(count,9,2,3)
+    spine=pairs.mean(axis=2)
+    span=pairs[:,:,1]-pairs[:,:,0]
+    assert np.linalg.norm(span,axis=-1).max()<.003
+    rng=np.random.default_rng(815)
+    children=7
+    u=np.linspace(0,1,9)[None,None,:,None]
+    offset=rng.uniform(-1.25,1.25,(count,children,1,1))
+    noise=rng.normal(size=(count,children,1,3))
+    phase=rng.uniform(0,6.28,(count,children,1,1))
+    paths=spine[:,None]+span[:,None]*offset
+    paths+=.00036*noise*(.4+u)*np.sin(5*u+phase)
+    curves=bpy.data.hair_curves.new('Combed strands')
+    curves.add_curves([9]*(count*children))
+    curves.attributes['position'].data.foreach_set('vector',paths.astype(np.float32).ravel())
+    radius=curves.attributes.new('radius','FLOAT','POINT')
+    widths=rng.uniform(.000035,.000068,(count,children,1,1))*(1-.88*u**2)
+    radius.data.foreach_set('value',widths.astype(np.float32).ravel())
+    strands=bpy.data.objects.new('Groom',curves)
+    scene.collection.objects.link(strands)
+    rig.data.pose_position='REST'
+    strands.parent=rig
+    strands.parent_type='BONE'
+    strands.parent_bone='head'
+    bpy.context.view_layer.update()
+    strands.matrix_world=fibres.matrix_world.copy()
+    bpy.context.view_layer.update()
+    rig.data.pose_position='POSE'
+    bpy.context.view_layer.update()
+    # Leave the original skinned ribbons available for game export.
+    fibres.hide_render=True
+    fibres.hide_set(True)
+    material=bpy.data.materials.new('Hair fibres')
+    material.use_nodes=True
+    nodes=material.node_tree.nodes
+    surface=nodes.new('ShaderNodeBsdfHairPrincipled')
+    surface.parametrization='COLOR'
+    tint=fibres.active_material.diffuse_color
+    surface.inputs['Color'].default_value=tuple(max(.008,c*.045) for c in tint[:3])+(1,)
+    surface.inputs['Roughness'].default_value=.47
+    surface.inputs['IOR'].default_value=1.28
+    material.node_tree.links.new(surface.outputs[0],nodes.get('Material Output').inputs[0])
+    curves.materials.append(material)
+    print('Native hair curves',len(curves.curves))
+
 scene.world=bpy.data.worlds.new("Slate")
 scene.world.color=(.11,.13,.18)
 scene.render.engine='CYCLES'
