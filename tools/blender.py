@@ -346,6 +346,73 @@ shader=next(n for n in skin.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
 shader.inputs['Subsurface Weight'].default_value=.28
 shader.inputs['Subsurface Scale'].default_value=.00135
 shader.inputs['Subsurface Radius'].default_value=(1,.44,.25)
+def expression_material(material, principled, shape_keys):
+    """Reuse the glTF animation channels for the Cycles wrinkle field."""
+    tree = material.node_tree
+    def node(kind, label, x, y):
+        n = tree.nodes.new("ShaderNode"+kind)
+        n.name = n.label = label
+        n.location = (x, y)
+        return n
+
+    link = tree.links.new
+    def driven(socket, name):
+        driver = socket.driver_add("default_value").driver
+        driver.type = 'AVERAGE'
+        var = driver.variables.new()
+        var.type = 'SINGLE_PROP'
+        target = var.targets[0]
+        target.id_type = 'KEY'
+        target.id = shape_keys
+        target.data_path = shape_keys.key_blocks[name].path_from_id("value")
+
+    # Blender's glTF importer inverts V. Transform back into the original
+    # facial island, then crop the same 0.2 by 0.2 patch as the studio.
+    uv = node("TexCoord","Face UV",-1780,-1320)
+    mapping = node("Mapping","Expression UV",-1560,-1320)
+    mapping.inputs["Scale"].default_value = (5,-5,1)
+    mapping.inputs["Location"].default_value = (-3.73,3.08415,0)
+    link(uv.outputs["UV"],mapping.inputs["Vector"])
+    atlas = node("TexImage","Expression height",-1280,-1080)
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "expression-height.png")
+    atlas.image = bpy.data.images.load(path)
+    atlas.image.colorspace_settings.name = "Non-Color"
+    atlas.extension = 'EXTEND'
+    link(mapping.outputs[0],atlas.inputs[0])
+    split = node("SeparateXYZ","Face coordinates",-1270,-1500)
+    link(mapping.outputs[0],split.inputs[0])
+    side = node("Math","Left side",-1070,-1500)
+    side.operation = 'GREATER_THAN'
+    side.inputs[1].default_value = .5
+    link(split.outputs[1],side.inputs[0])
+    smile = node("Mix","Smile folds",-860,-1500)
+    smile.data_type = 'FLOAT'
+    link(side.outputs[0],smile.inputs[0])
+    driven(smile.inputs[2],"smileFoldR")
+    driven(smile.inputs[3],"smileFoldL")
+    weights = node("CombineXYZ","Expression weights",-610,-1370)
+    driven(weights.inputs[0],"foreheadFold")
+    driven(weights.inputs[1],"crowFeet")
+    link(smile.outputs[0],weights.inputs[2])
+    center = node("VectorMath","Neutral height",-870,-1080)
+    center.operation = 'SUBTRACT'
+    center.inputs[1].default_value = (128/255,)*3
+    link(atlas.outputs[0],center.inputs[0])
+    dot = node("VectorMath","Active folds",-400,-1160)
+    dot.operation = 'DOT_PRODUCT'
+    link(center.outputs[0],dot.inputs[0])
+    link(weights.outputs[0],dot.inputs[1])
+    bump = node("Bump","Expression relief",-170,-1160)
+    bump.inputs["Distance"].default_value = .00068
+    link(dot.outputs["Value"],bump.inputs["Height"])
+    base_normal = principled.inputs["Normal"]
+    if base_normal.is_linked:
+        link(base_normal.links[0].from_socket,bump.inputs["Normal"])
+    link(bump.outputs["Normal"],base_normal)
+
+if all(k in keys.key_blocks for k in ("foreheadFold","crowFeet","smileFoldL","smileFoldR")):
+    expression_material(skin, shader, keys)
+
 bpy.ops.file.pack_all()
 assert all(n.image.packed_file for mat in bpy.data.materials if mat.use_nodes for n in mat.node_tree.nodes if n.type=='TEX_IMAGE')
 

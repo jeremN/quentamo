@@ -170,3 +170,21 @@ Le morph d’ouverture compense la rotation de la mandibule déjà présente dan
 - `node tools/mouth.js` vérifie les cinq personnages au repos et sur onze ouvertures, dont le dégagement central devant les incisives. Ce test ne couvre pas toutes les collisions latérales.
 - Après le démarrage de Vite, `URL='http://127.0.0.1:5173/?preset=mouth' EXPORT=1 node tools/mouth-preview.js Mouth` produit trois captures et `/tmp/Mouth.glb`.
 - Convertir avec `blender -b --python-exit-code 1 -P tools/blender.py -- /tmp/Mouth.glb /tmp/Mouth.blend`, puis contrôler avec `blender -b /tmp/Mouth.blend --python-exit-code 1 -P tools/validate_mouth.py`.
+
+### Rides d’expression
+
+Ouvrir `?preset=expression`, sélectionner **Eyes** puis **Act → Brow & nose → Expression lines**. Comparer 0 et 94 sans changer la pose. Le front répond aux sourcils levés, les pattes-d’oie au plissement des yeux et aux joues, les sillons nasogéniens au sourire et aux deux commissures. L’âge module l’intensité. Les contrôles **Left corner** et **Right corner** permettent de tester un sourire asymétrique.
+
+Le studio associe quatre déformations à une carte de hauteur locale de 1024 × 1024 pixels. Dans le repère UV de la tête hm08, les canaux rouge, vert et bleu décrivent respectivement le front, les pattes-d’oie et les sillons du sourire. Le shader utilise les pentes pour modifier les normales et assombrit les creux. Les cartes de normales et de rugosité 2K et 4K sont lues comme données linéaires.
+
+Le GLB standard transporte les formes et leurs pistes d’animation. Pour retrouver aussi le relief fin dans Blender, lancer le convertisseur depuis une copie du dépôt contenant `public/expression-height.png`. Il combine le relief des pores et celui des expressions dans le matériau de peau, relie quatre pilotes aux clés de forme et incorpore l’image au fichier Blender. Le fichier .blend obtenu est autonome.
+
+Pour reproduire les contrôles avec le serveur Vite lancé sur le port 5173, depuis la racine du dépôt, exécuter les commandes suivantes.
+
+```sh
+python3 tools/wrinkles.py
+node tools/expressions.js
+EXPORT=1 node tools/expression-preview.js Expression
+blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- /tmp/Expression.glb /tmp/Expression.blend
+blender -b /tmp/Expression.blend -t 4 --python-exit-code 1 -P tools/validate_expression.py -P tools/validate_scene.py
+```
