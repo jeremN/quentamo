@@ -1,3 +1,4 @@
+import { shapeLids } from "./eyelids.js";
 import { tailShapes } from "./dynamics.js";
 import { eyeFaces, irisMap, cornea, complexion } from "./surface.js";
 import { groom } from "./groom.js";
@@ -190,6 +191,7 @@ export async function initialize() {
       };
     }
     expressionDetails(layers, pos, rig);
+    const lids = shapeLids(pos, layers, p, rig);
     for (const entry of Object.values(rig)) {
       const { bone, origin, rot, parent } = entry,
         up = rig[parent];
@@ -216,15 +218,16 @@ export async function initialize() {
       const stretch = scale.map(
         ([a, b, d], j) => Math.abs(pos[3 * a + j] - pos[3 * b + j]) / d,
       );
+      const surface = label === "Skin" || label === "Lashes" ? lids : pos;
       src.forEach((v, i) => {
         const r = ref[v];
         for (let j = 0; j < 3; j++)
           vertices[i * 3 + j] = r
-            ? r[3] * pos[r[0] * 3 + j] +
-              r[4] * pos[r[1] * 3 + j] +
-              r[5] * pos[r[2] * 3 + j] +
+            ? r[3] * surface[r[0] * 3 + j] +
+              r[4] * surface[r[1] * 3 + j] +
+              r[5] * surface[r[2] * 3 + j] +
               r[6 + j] * stretch[j]
-            : pos[v * 3 + j];
+            : surface[v * 3 + j];
       });
       let tris =
         id === "high-poly" ? eyeFaces(db.parts[id], label === "Cornea") : idx;

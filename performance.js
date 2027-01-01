@@ -3,6 +3,9 @@ import { angles, muscleSolver } from "./muscle.js";
 import * as T from "three";
 
 export const defaults = {
+  upperArch: 0,
+  lowerArc: 0,
+  lidPeak: 0,
   blinkLeft: 0,
   blinkRight: 0,
   smile: 0,

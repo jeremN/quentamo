@@ -68,6 +68,12 @@ for (const el of document.querySelectorAll("button,.help"))
 drawIcons();
 const panels = {
   Face: [
+    [
+      "Eyelids",
+      ["upperArch", "Upper arch"],
+      ["lowerArc", "Lower arc"],
+      ["lidPeak", "Arch bias", -100, 100, "Inner", "Outer"],
+    ],
     ["Art direction", ["style", "Stylization", 0, 100, "Natural", "Stylized"]],
     [
       "Structure",
@@ -267,9 +273,10 @@ for (const k in panels) {
     tab = k;
     fields();
     $("fields").scrollTop = 0;
-    if (k === "Act") setView("face");
+    if (k === "Act" && view !== "eyes") setView("face");
     if (k === "Pose") setView("body");
-    if (k === "Body" || k === "Face") setView(k.toLowerCase());
+    if (k === "Body" || (k === "Face" && view !== "eyes"))
+      setView(k.toLowerCase());
   };
   $("tabs").append(b);
 }
@@ -412,10 +419,12 @@ key.shadow.camera.near = 0.1;
 key.shadow.camera.far = 12;
 function frameLight() {
   if (!current) return;
-  const size = view === "face" ? 0.46 : 1.28;
+  const size = ["eyes", "face"].includes(view) ? 0.46 : 1.28;
   key.target.position.set(
     0,
-    view === "face" ? current.rig["eye.L"].origin.y - 0.08 : p.height / 200,
+    ["eyes", "face"].includes(view)
+      ? current.rig["eye.L"].origin.y - 0.08
+      : p.height / 200,
     0,
   );
   Object.assign(key.shadow.camera, {
@@ -441,13 +450,29 @@ $("light").onclick = () => {
   sky.intensity = lighting === 0 ? 0.95 : 0.65;
   dirty = true;
 };
+function eyeFocus() {
+  return current.rig["eye.L"].bone
+    .getWorldPosition(new T.Vector3())
+    .lerp(current.rig["eye.R"].bone.getWorldPosition(new T.Vector3()), 0.5);
+}
 function setView(v) {
   view = v;
-  for (const k of ["face", "body", "rear"])
+  for (const k of ["face", "eyes", "body", "rear"])
     $(k).classList.toggle("active", k === v);
   if (!current) return;
   frameLight();
   const target = current.rig["eye.L"].origin;
+  if (v === "eyes") {
+    current.pose(p, scrubbing ? clock : null);
+    const focus = eyeFocus();
+    controls.target.copy(focus);
+    camera.position
+      .copy(focus)
+      .add(new T.Vector3(0, 0, 0.205 * Math.max(1, 1.42 / camera.aspect)));
+    controls.update();
+    dirty = true;
+    return;
+  }
   const rear = v === "rear",
     portrait = v === "face",
     h = p.height / 100;
@@ -477,7 +502,8 @@ function setView(v) {
   controls.update();
   dirty = true;
 }
-for (const v of ["face", "body", "rear"]) $(v).onclick = () => setView(v);
+for (const v of ["face", "eyes", "body", "rear"])
+  $(v).onclick = () => setView(v);
 $("resetCam").onclick = () => setView(view);
 $("wire").onclick = () => {
   wire = !wire;
@@ -535,6 +561,11 @@ function render() {
   $("timeline").value = clock;
   $("stamp").textContent = clock.toFixed(2) + " s";
   current.pose(p, scrubbing ? clock : null);
+  if (view === "eyes") {
+    const shift = eyeFocus().sub(controls.target);
+    camera.position.add(shift);
+    controls.target.add(shift);
+  }
   helper.visible = bones;
   current.group.children
     .filter((x) => x.isMesh)
@@ -663,7 +694,7 @@ async function start() {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   stage.prepend(renderer.domElement);
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.minDistance = 0.32;
+  controls.minDistance = 0.14;
   controls.maxDistance = 8;
   controls.addEventListener("change", () => (dirty = true));
   resize();
@@ -677,7 +708,9 @@ async function start() {
     history = [p];
     fields();
   }
-  if (preset === "braid") view = "rear";
+  if (new URLSearchParams(location.search).get("view") === "eyes")
+    view = "eyes";
+  else if (preset === "braid") view = "rear";
   await update(true);
   for (const b of document.querySelectorAll("button,input,select"))
     b.disabled = false;

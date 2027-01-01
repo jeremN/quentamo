@@ -154,3 +154,7 @@ python tools/groom.py
 python tools/surfaces.py
 python tools/surfaces.py --portrait
 ```
+
+### Sculpture des paupières
+
+Ouvrir **Eyes** dans le studio avec `?preset=portrait&view=eyes`. Sous **Face → Eyelids**, régler la voûte supérieure, la courbe inférieure et la position du sommet de la voûte. Passer à **Act** pour tester chaque clignement. La caméra suit le milieu des yeux pendant la lecture. Chaque paupière est échantillonnée sur neuf repères du maillage MakeHuman. La correction suit un arc local, sans solveur de collision avec la cornée. Les cils héritent de la sculpture et les morphs de fermeture la compensent dans le GLB. Les anciens JSON utilisent les valeurs neutres. Vérifier les cinq personnages avec `node tools/eyelids.js`.
