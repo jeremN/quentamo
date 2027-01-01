@@ -5,6 +5,12 @@ export const defaults = {
   blinkLeft: 0,
   blinkRight: 0,
   smile: 0,
+  cornerL: 0,
+  cornerR: 0,
+  browsOuterL: 0,
+  browsOuterR: 0,
+  cheekRaise: 0,
+  folds: 65,
   frown: 0,
   pucker: 0,
   jawOpen: 0,
@@ -50,6 +56,9 @@ export const expressionRows = [
   [
     "Mouth",
     ["smile", "Smile", 0, 100],
+    ["cornerL", "Left corner · AU12", 0, 100],
+    ["cornerR", "Right corner · AU12", 0, 100],
+    ["cheekRaise", "Cheek raise · AU6", 0, 100],
     ["frown", "Frown", 0, 100],
     ["jawOpen", "Open jaw", 0, 100],
     ["pucker", "Pucker", 0, 100],
@@ -58,6 +67,9 @@ export const expressionRows = [
   [
     "Brow & nose",
     ["browsUp", "Raise brows", 0, 100],
+    ["browsOuterL", "Left outer brow · AU2", 0, 100],
+    ["browsOuterR", "Right outer brow · AU2", 0, 100],
+    ["folds", "Expression lines", 0, 100],
     ["browsDown", "Lower brows", 0, 100],
     ["sneer", "Sneer", 0, 100],
   ],
@@ -219,6 +231,25 @@ export function performer(group, rig, p, wasm) {
       100,
       settings.smile + (wave ? 35 * Math.sin(phase / 2) ** 2 : 0),
     );
+    for (const side of ["L", "R"]) {
+      values["corner" + side] *= 1 - values.smile / 100;
+      values["browsOuter" + side] *= 1 - values.browsUp / 100;
+    }
+    values.cheekRaise = Math.min(
+      100,
+      settings.cheekRaise + 0.36 * values.smile,
+    );
+    const ageGain = 0.35 + 0.65 * T.MathUtils.smoothstep(settings.age, 20, 68);
+    const lines = settings.folds * 0.01 * ageGain;
+    values.crowFeet =
+      lines *
+      Math.min(
+        100,
+        values.squint + 0.8 * values.cheekRaise + 0.25 * values.smile,
+      );
+    values.foreheadFold =
+      lines *
+      (values.browsUp + 0.35 * (values.browsOuterL + values.browsOuterR));
     function rotate(name, x, y, z) {
       animated.add(name);
       const { bone, rest, parent } = rig[name],
@@ -341,4 +372,49 @@ export function performer(group, rig, p, wasm) {
         bone.quaternion.copy(rest);
     },
   };
+}
+// Split the existing bilateral action fields across the sagittal plane.
+// New keys supplement the original symmetric keys for old clips and rigs.
+export function expressionDetails(layers, pos, rig) {
+  const eye = rig["eye.L"].origin;
+  const gain = eye.x / 0.031;
+  for (const [key, base] of [
+    ["corner", "smile"],
+    ["browsOuter", "browsUp"],
+  ]) {
+    for (const sign of [-1, 1]) {
+      const delta = (layers[key + (sign > 0 ? "L" : "R")] = new Float32Array(
+        pos.length,
+      ));
+      for (let i = 0; i < pos.length; i += 3) {
+        const w = T.MathUtils.smoothstep(
+          (sign * pos[i]) / gain,
+          key === "corner" ? -0.006 : 0.015,
+          key === "corner" ? 0.014 : 0.036,
+        );
+        for (let j = 0; j < 3; j++) delta[i + j] = layers[base][i + j] * w;
+      }
+    }
+  }
+  const cheek = (layers.cheekRaise = new Float32Array(pos.length));
+  const crease = (layers.crowFeet = new Float32Array(pos.length));
+  const forehead = (layers.foreheadFold = new Float32Array(pos.length));
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = Math.abs(pos[i]) / gain,
+      y = (pos[i + 1] - eye.y) / gain,
+      z = (pos[i + 2] - eye.z) / gain;
+    if (y < -0.065 || y > 0.09 || x > 0.075 || z < -0.018) continue;
+    const front = T.MathUtils.smoothstep(z, -0.018, 0.006);
+    const mask =
+      Math.exp(-(((x - 0.037) / 0.019) ** 2 + ((y + 0.022) / 0.014) ** 2)) *
+      front;
+    cheek[i + 1] = 0.0036 * gain * mask;
+    cheek[i + 2] = 0.0018 * gain * mask;
+    const fan =
+      Math.exp(-(((x - 0.05) / 0.008) ** 2 + (y / 0.01) ** 2)) * front;
+    crease[i + 2] = 0.00082 * gain * fan * Math.sin(690 * y + 240 * x);
+    const brow =
+      Math.exp(-((x / 0.042) ** 4 + ((y - 0.039) / 0.016) ** 2)) * front;
+    forehead[i + 2] = 0.00095 * gain * brow * Math.sin(472 * (y + 6 * x * x));
+  }
 }

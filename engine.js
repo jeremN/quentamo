@@ -2,7 +2,13 @@ import { eyeFaces, irisMap, cornea, complexion } from "./surface.js";
 import { groom } from "./groom.js";
 import { muscleShapes } from "./muscle.js";
 import { registerAnatomy, anatomyGains } from "./anatomy.js";
-import { faceLayers, attachFace, garment, performer } from "./performance.js";
+import {
+  expressionDetails,
+  faceLayers,
+  attachFace,
+  garment,
+  performer,
+} from "./performance.js";
 import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 const V = T.Vector3,
@@ -181,6 +187,7 @@ export async function initialize() {
         parent,
       };
     }
+    expressionDetails(layers, pos, rig);
     for (const entry of Object.values(rig)) {
       const { bone, origin, rot, parent } = entry,
         up = rig[parent];

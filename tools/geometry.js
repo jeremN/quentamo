@@ -121,3 +121,36 @@ const closing = weight("blinkLeft");
 flexed.pose(portrait, 1.48);
 assert(weight("blinkLeft") > closing);
 console.log("Lid follow and asymmetric blink timing passed");
+for (const k of [
+  "cornerL",
+  "cornerR",
+  "browsOuterL",
+  "browsOuterR",
+  "cheekRaise",
+  "crowFeet",
+  "foreheadFold",
+]) {
+  const a =
+    actor.geometry.morphAttributes.position[actor.morphTargetDictionary[k]];
+  assert(
+    a.array.every(Number.isFinite) &&
+      a.array.some((x) => Math.abs(x) > 0.00001),
+    k,
+  );
+}
+flexed.pose({
+  ...portrait,
+  age: 66,
+  folds: 100,
+  smile: 0,
+  cornerL: 85,
+  cornerR: 0,
+  browsUp: 60,
+  squint: 75,
+});
+assert(weight("cornerL") > 0.8 && weight("cornerR") === 0);
+assert(weight("foreheadFold") > 0.5 && weight("crowFeet") > 0.6);
+flexed.pose({ ...portrait, folds: 0, squint: 100, browsUp: 100 });
+assert.equal(weight("foreheadFold"), 0);
+assert.equal(weight("crowFeet"), 0);
+console.log("Facial action controls and fold bypass passed");
