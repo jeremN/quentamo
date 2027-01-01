@@ -48,6 +48,16 @@ for (const hair of [
       plain.dispose();
     } else assert.equal(roots, 0);
     assert(guides > 100);
+    assert(strands.material.anisotropy > 0);
+    const { tangent, normal } = g.attributes;
+    for (let i = 0; i < tangent.count; i += 2) {
+      const t = new T.Vector3().fromBufferAttribute(tangent, i);
+      assert(Math.abs(t.length() - 1) < 1e-5);
+      assert(
+        Math.abs(t.dot(new T.Vector3().fromBufferAttribute(normal, i))) < 1e-4,
+      );
+      assert.equal(tangent.getW(i), 1);
+    }
     assert.equal(g.attributes.position.count, 18 * guides);
     assert.equal(g.index.count, 48 * guides);
     assert(g.attributes.position.array.every(Number.isFinite));

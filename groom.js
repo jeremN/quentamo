@@ -1,3 +1,4 @@
+import { strandMesh } from "./strand.js";
 import { fringe } from "./hairline.js";
 import * as T from "three";
 const V = T.Vector3;
@@ -159,15 +160,14 @@ export function groom(hair, packed, settings, rig, skin) {
       new T.BufferAttribute(arr.subarray(0, used * size), size),
     );
   g.setIndex(faces);
-  const mat = hair.material.clone();
-  mat.name = "Fibres";
-  mat.vertexColors = true;
-  mat.roughness = 0.54;
-  mat.alphaTest = 0.12;
-  const obj = new T.SkinnedMesh(g, mat);
-  obj.name = "Fibres";
-  obj.frustumCulled = false;
-  obj.bind(hair.skeleton, new T.Matrix4());
+  const obj = strandMesh(
+    g,
+    hair.skeleton,
+    "Fibres",
+    hair.material.map,
+    hair.material.color,
+    settings.strandSheen,
+  );
   obj.userData.hairline = roots.length;
   obj.userData.guides = used / 18;
   return obj;

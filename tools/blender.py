@@ -285,14 +285,16 @@ if 'Fibres' in bpy.data.objects:
     surface.parametrization='COLOR'
     tint=fibres.active_material.diffuse_color
     surface.inputs['Color'].default_value=tuple(max(.008,c*.045) for c in tint[:3])+(1,)
-    surface.inputs['Roughness'].default_value=.47
+    sheen=fibres.get('sheen', 64)/100
+    surface.inputs['Roughness'].default_value=.56-.17*sheen
+    surface.inputs['Radial Roughness'].default_value=.59-.24*sheen
     surface.inputs['IOR'].default_value=1.28
     # Keep a pigmented diffuse lobe under the glancing specular highlight.
     pigment=nodes.new('ShaderNodeBsdfDiffuse')
     pigment.inputs['Color'].default_value=tuple(max(.004,c*.026) for c in tint[:3])+(1,)
     pigment.inputs['Roughness'].default_value=.65
     mix=nodes.new('ShaderNodeMixShader')
-    mix.inputs[0].default_value=.18
+    mix.inputs[0].default_value=.12+.14*sheen
     material.node_tree.links.new(pigment.outputs[0],mix.inputs[1])
     material.node_tree.links.new(surface.outputs[0],mix.inputs[2])
     material.node_tree.links.new(mix.outputs[0],nodes.get('Material Output').inputs[0])

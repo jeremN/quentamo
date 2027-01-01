@@ -40,6 +40,7 @@ export const defaults = {
   glide: 64,
   response: 88,
   fibres: 65,
+  strandSheen: 64,
   hairline: 64,
   sway: 72,
   contact: 100,

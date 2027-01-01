@@ -158,6 +158,7 @@ const panels = {
       ],
       ["brows", "Eyebrows", { eyebrow001: "Classic", eyebrow005: "Arched" }],
       ["hairTint", "Hair tint", "color"],
+      ["strandSheen","Fibre sheen",0,100],
       ["fibres", "Strand density", 0, 100],
       ["hairline", "Hairline · Swept", 0, 100],
       ["volume", "Lift", 0, 100],
