@@ -1,3 +1,4 @@
+import { separateJaw } from "./mouth.js";
 import { shapeLids } from "./eyelids.js";
 import { tailShapes } from "./dynamics.js";
 import { eyeFaces, irisMap, cornea, complexion } from "./surface.js";
@@ -363,6 +364,7 @@ export async function initialize() {
         label,
       );
       mesh.normalizeSkinWeights();
+      if (label === "Skin") separateJaw(g, rig, skeleton);
       mesh.bind(skeleton, new T.Matrix4());
       mesh.frustumCulled = false;
       group.add(mesh);
@@ -379,8 +381,18 @@ export async function initialize() {
     });
     tailShapes(group, rig, p);
     const { pose, clip, reset } = performer(group, rig, p, wasm);
+    const [upperLip, lowerLip] = [474, 523].map((id) =>
+      db.parts.skin.src.indexOf(id),
+    );
     return {
       group,
+      mouthFocus() {
+        const skin = group.getObjectByName("Skin");
+        return skin
+          .getVertexPosition(upperLip, new V())
+          .lerp(skin.getVertexPosition(lowerLip, new V()), 0.5)
+          .applyMatrix4(skin.matrixWorld);
+      },
       pose,
       rig,
       skeleton,

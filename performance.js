@@ -1,3 +1,4 @@
+import { jawAngle } from "./mouth.js";
 import { contactSolver, tailSolver } from "./dynamics.js";
 import { angles, muscleSolver } from "./muscle.js";
 import * as T from "three";
@@ -283,7 +284,7 @@ export function performer(group, rig, p, wasm) {
       settings.tilt * 0.01,
     );
     rotate("spine02", breath * 0.024, settings.twist * 0.009 + step * 0.085, 0);
-    rotate("jaw", settings.jawOpen * 0.0028, 0, 0);
+    rotate("jaw", (settings.jawOpen * jawAngle) / 100, 0, 0);
     for (const s of [-1, 1]) {
       const side = s === 1 ? "L" : "R",
         suffix = "." + side;
