@@ -152,6 +152,7 @@ const panels = {
       ["volume", "Lift", 0, 100],
       ["flyaways", "Flyaways", 0, 100],
       ["sway", "Tail motion", 0, 100],
+      ["contact", "Garment clearance", 0, 100],
     ],
     [
       "Wardrobe",
@@ -293,7 +294,11 @@ function fields() {
     $("fields").append(div);
     for (const [k, label, min = -100, max = 100, left, right] of rows) {
       if (k === "hairline" && p.hair !== "short04") continue;
-      if (k === "sway" && !["ponytail01", "braid01"].includes(p.hair)) continue;
+      if (
+        ["sway", "contact"].includes(k) &&
+        !["ponytail01", "braid01"].includes(p.hair)
+      )
+        continue;
       const row = document.createElement("div");
       div.append(row);
       if (Array.isArray(min)) {
@@ -438,22 +443,32 @@ $("light").onclick = () => {
 };
 function setView(v) {
   view = v;
-  for (const k of ["face", "body"]) $(k).classList.toggle("active", k === v);
+  for (const k of ["face", "body", "rear"])
+    $(k).classList.toggle("active", k === v);
   if (!current) return;
   frameLight();
   const target = current.rig["eye.L"].origin;
-  const portrait = v === "face",
+  const rear = v === "rear",
+    portrait = v === "face",
     h = p.height / 100;
   controls.target.set(
     0,
-    portrait ? target.y - 0.044 : h * (p.motion === "Wave" ? 0.56 : 0.5),
+    rear
+      ? target.y - 0.19
+      : portrait
+        ? target.y - 0.044
+        : h * (p.motion === "Wave" ? 0.56 : 0.5),
     portrait ? target.z * 0.6 : 0,
   );
-  const d = portrait ? 0.975 : ((p.motion === "Wave" ? 5.55 : 4.85) * h) / 1.82;
+  const d = rear
+    ? 1.65
+    : portrait
+      ? 0.975
+      : ((p.motion === "Wave" ? 5.55 : 4.85) * h) / 1.82;
   camera.position
     .copy(controls.target)
     .add(
-      new T.Vector3(portrait ? 0.44 : 0.16, 0.04, 1)
+      new T.Vector3(rear ? 0.67 : portrait ? 0.44 : 0.16, 0.04, rear ? -1 : 1)
         .normalize()
         .multiplyScalar(
           d * Math.max(1, (portrait ? 0.72 : 0.69) / camera.aspect),
@@ -462,7 +477,7 @@ function setView(v) {
   controls.update();
   dirty = true;
 }
-for (const v of ["face", "body"]) $(v).onclick = () => setView(v);
+for (const v of ["face", "body", "rear"]) $(v).onclick = () => setView(v);
 $("resetCam").onclick = () => setView(view);
 $("wire").onclick = () => {
   wire = !wire;
@@ -662,6 +677,7 @@ async function start() {
     history = [p];
     fields();
   }
+  if (preset === "braid") view = "rear";
   await update(true);
   for (const b of document.querySelectorAll("button,input,select"))
     b.disabled = false;

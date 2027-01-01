@@ -61,6 +61,10 @@ if 'Groom' in scene.objects:
         error=0
         for frame in (0,50,201,208,215,222):
             scene.frame_set(frame)
+            for name in ("ContactUpper","ContactMiddle","ContactLower"):
+                cap_keys=scene.objects["Hair"].data.shape_keys.key_blocks
+                if name in cap_keys:
+                    assert abs(cap_keys[name].value-source.data.shape_keys.key_blocks[name].value)<.0001
             deps=bpy.context.evaluated_depsgraph_get()
             mesh=source.evaluated_get(deps)
             curves=hair.evaluated_get(deps)

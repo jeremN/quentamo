@@ -49,7 +49,14 @@ Charger [le profil portrait](public/portrait.json) ou [la tresse animée](public
 - **Look → Complexion**. Pupil size et Limbal ring agissent sur les deux yeux. La texture générée de 1024 × 1024 est incluse dans le GLB. La pupille garde sa taille pendant le clip.
 - **Act**. Lid follow règle la réponse au regard vertical. Les commandes AU2, AU6 et AU12 s’inspirent du système FACS. Les deux sourcils externes et les deux commissures sont indépendants. Expression lines contrôle deux déformations de surface liées aux joues, au sourire, au plissement des yeux et aux sourcils.
 - **Body → Skin glide**. Les clés musculaires incluent une composante tangentielle qui rapproche les points de la peau du ventre musculaire. Le vêtement reçoit 28 % du coefficient de glissement. L’effet dépend de la contraction et reste une approximation géométrique.
-- **Look → Hair → Tail motion**. Sur Ponytail et Braid, lancer Walk pour voir le balancement. Un pendule amorti à 120 Hz pilote trois clés exportées. Dans Blender, le modificateur Tail dynamics applique les déplacements de Fibres aux courbes Groom. Le dégagement contre le dos se calcule sur la tenue au repos. Vérifier les intersections lors des rotations de la tête ou d’un changement de tenue.
+- **Look → Hair → Tail motion**. Sur Ponytail et Braid, lancer Walk pour voir le balancement. Un pendule amorti à 120 Hz pilote trois clés exportées. Dans Blender, le modificateur Tail dynamics applique les déplacements de Fibres aux courbes Groom. Le bouton **Back** cadre la nuque et le dos. Le lien `/?preset=braid` ouvre directement cette vue.
+- **Look → Hair → Garment clearance**. Après le premier ajustement au repos, le studio projette à chaque pose un échantillon de la coiffure sur les triangles du vêtement déformé, dans le repère du dos. Trois clés de contact répartissent le déplacement vers l’arrière. À zéro, seule la correction au repos reste active. L’animation exportée contient les poids des trois clés. Dans Blender, le groupe Geometry Nodes **Tail dynamics** suit le milieu des rubans déformés, y compris les déplacements dus aux os. Garder l’objet masqué **Fibres** dans la scène.
+
+Ce calcul approximatif ne traite ni les contacts entre mèches, ni tous les angles de projection, ni les mouvements d’une simulation de tissu ajoutée dans Blender. Pour une pose modifiée après export, ajuster les clés ContactUpper, ContactMiddle et ContactLower sur Hair et Fibres. Le solveur du studio ne se relance pas dans Blender.
+
+![Vue arrière de la tresse](docs/rear.png)
+
+Le test `node tools/contact.js` échantillonne un sommet sur sept de la partie mobile de la coiffure et lance des rayons contre les triangles de la veste. Les colonnes indiquent la coupe, les deux commandes de tête, puis le nombre de points en pénétration et la profondeur maximale signée en millimètres, avant et après correction. Une profondeur négative indique un espace libre.
 
 ## Anatomie, chevelure et surfaces
 
@@ -106,6 +113,7 @@ Avec le serveur de développement actif et Chromium dans `/usr/bin/chromium`, la
 cargo test --locked
 node tools/geometry.js
 node tools/guides.js
+node tools/contact.js
 node tools/test.js
 node tools/perform.js
 blender -b --python-exit-code 1 -P tools/blender.py -- /tmp/Showcase.glb /tmp/Showcase.blend

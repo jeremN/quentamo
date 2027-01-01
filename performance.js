@@ -1,4 +1,4 @@
-import { tailSolver } from "./dynamics.js";
+import { contactSolver, tailSolver } from "./dynamics.js";
 import { angles, muscleSolver } from "./muscle.js";
 import * as T from "three";
 
@@ -37,6 +37,7 @@ export const defaults = {
   fibres: 65,
   hairline: 64,
   sway: 72,
+  contact: 100,
   volume: 62,
   flyaways: 12,
   stubble: 0,
@@ -197,6 +198,7 @@ export function performer(group, rig, p, wasm) {
   const legs = { L: legSolver(rig, ".L"), R: legSolver(rig, ".R") };
   const solve = muscleSolver(wasm, legs);
   const tail = tailSolver();
+  const contacts = contactSolver(group, rig, p);
   const morphs = group.children.filter((x) => x.morphTargetInfluences?.length);
   const animated = new Set();
   const springs = {
@@ -322,6 +324,7 @@ export function performer(group, rig, p, wasm) {
       for (const [k, i] of Object.entries(mesh.morphTargetDictionary))
         mesh.morphTargetInfluences[i] = (values[k] || 0) / 100;
     group.updateMatrixWorld(true);
+    contacts(settings);
   }
   function clip(reel = false) {
     pose(p, 0);

@@ -87,7 +87,7 @@ for (const hair of ["ponytail01", "braid01"]) {
   assert(weights.some((x) => x > 0.01));
   assert.deepEqual(weights, fibres.morphTargetInfluences);
   model.pose({ ...p, sway: 0 }, 1);
-  assert(cap.morphTargetInfluences.every((x) => x === 0));
+  assert(cap.morphTargetInfluences.slice(0, 3).every((x) => x === 0));
   model.pose(p, 4.25);
   assert.deepEqual(weights, cap.morphTargetInfluences);
   console.log(hair, "swing loop, attachment and bypass passed");
