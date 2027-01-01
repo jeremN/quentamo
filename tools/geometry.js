@@ -59,3 +59,42 @@ for (const [k, , lo, hi] of landmarks) {
   b.dispose();
 }
 console.log(landmarks.length, "anatomy controls verified");
+const flexed = await build({ ...presets[0], motion: "Wave" });
+for (const name of ["Skin", "Outfit"]) {
+  const mesh = flexed.group.getObjectByName(name);
+  const get = (k) => mesh.morphTargetInfluences[mesh.morphTargetDictionary[k]];
+  const state = { ...presets[0], effort: 0, response: 100 };
+  flexed.pose({ ...state, bend: 0 });
+  const resting = get("BicepsR");
+  flexed.pose({ ...state, bend: 100 });
+  assert(get("BicepsR") > resting + 0.4);
+  for (const k of [
+    "Biceps",
+    "Triceps",
+    "Forearm",
+    "Quads",
+    "Hamstrings",
+    "Calf",
+  ]) {
+    for (const side of ["L", "R"]) {
+      const attr =
+        mesh.geometry.morphAttributes.position[
+          mesh.morphTargetDictionary[k + side]
+        ];
+      assert(
+        attr.array.every(Number.isFinite) &&
+          attr.array.some((x) => Math.abs(x) > 0.0005),
+        name + k + side,
+      );
+    }
+  }
+  const walk = { ...state, motion: "Walk" };
+  flexed.pose(walk, 0.365);
+  const weights = mesh.morphTargetInfluences.slice();
+  flexed.pose(walk, 2.4);
+  flexed.pose(walk, 0.365);
+  assert.deepEqual(weights, mesh.morphTargetInfluences);
+  flexed.pose({ ...walk, response: 0 }, 0.365);
+  assert.equal(get("QuadsR"), 0);
+}
+console.log("Bilateral muscle activation, seeking and bypass verified");

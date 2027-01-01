@@ -1,3 +1,4 @@
+import { muscleShapes } from "./muscle.js";
 import { registerAnatomy, anatomyGains } from "./anatomy.js";
 import { faceLayers, attachFace, garment, performer } from "./performance.js";
 import * as T from "three";
@@ -234,6 +235,8 @@ export async function initialize() {
       );
       if (["Skin", "Lashes", "Brows"].includes(label))
         attachFace(g, db.parts[id], layers, label);
+      if (label === "Skin" || label === "Outfit")
+        muscleShapes(g, rig, skeleton, p, label === "Outfit");
       if (label === "Outfit")
         garment(
           g,
@@ -316,7 +319,7 @@ export async function initialize() {
       mesh.frustumCulled = false;
       group.add(mesh);
     });
-    const { pose, clip, reset } = performer(group, rig, p);
+    const { pose, clip, reset } = performer(group, rig, p, wasm);
     return {
       group,
       pose,

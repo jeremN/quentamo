@@ -25,7 +25,7 @@ def points(frame):
     return [v.co.copy() for v in ob.data.vertices]
 keys=bpy.data.objects['Skin'].data.shape_keys
 assert keys and 'blinkLeft' in keys.key_blocks and 'smile' in keys.key_blocks
-print('Facial controls',len(keys.key_blocks)-1)
+print('Skin controls',len(keys.key_blocks)-1)
 if rig.animation_data and rig.animation_data.action:
     scene.frame_set(34)
     print('Blink',keys.key_blocks['blinkLeft'].value)

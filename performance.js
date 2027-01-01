@@ -1,3 +1,4 @@
+import { angles, muscleSolver } from "./muscle.js";
 import * as T from "three";
 
 export const defaults = {
@@ -20,6 +21,8 @@ export const defaults = {
   grip: 0,
   motion: "Idle",
   secondary: 70,
+  effort: 12,
+  response: 88,
   pores: 55,
   gloss: 38,
   flush: 40,
@@ -106,36 +109,19 @@ export function attachFace(g, part, layers, label) {
     g.morphAttributes.position = targets;
   }
 }
-// Rest-space corrective shapes follow the elbow and the jacket's free edge.
 export function garment(g, rig, coat) {
+  if (!coat) return;
   const a = g.attributes.position;
   const hem = new Float32Array(a.count * 3);
   const hips = rig["upperleg01.L"].origin;
-  const flex = [];
-  for (const side of ["L", "R"]) {
-    const shoulder = rig["upperarm01." + side].origin,
-      elbow = rig["lowerarm01." + side].origin;
-    const segment = elbow.clone().sub(shoulder),
-      out = new Float32Array(a.count * 3);
-    for (let i = 0; i < a.count; i++) {
-      const v = new T.Vector3().fromBufferAttribute(a, i);
-      const t = v.clone().sub(shoulder).dot(segment) / segment.lengthSq();
-      const radial = v.clone().sub(shoulder).addScaledVector(segment, -t);
-      if (t > 0 && t < 1 && radial.length() < 0.105 && radial.z > 0) {
-        const bulge = 0.012 * Math.sin(Math.PI * t) ** 2 * radial.normalize().z;
-        radial.multiplyScalar(bulge).toArray(out, 3 * i);
-      }
-      if (coat && Math.abs(v.x) < 0.235) {
-        const factor = Math.exp(-(((v.y - hips.y + 0.03) / 0.105) ** 2));
-        hem[3 * i + 2] = 0.025 * factor;
-        hem[3 * i] = 0.008 * factor * Math.sign(v.x);
-      }
-    }
-    flex.push(attribute("Flex" + side, out));
+  for (let i = 0; i < a.count; i++) {
+    const v = new T.Vector3().fromBufferAttribute(a, i);
+    if (Math.abs(v.x) > 0.235) continue;
+    const factor = Math.exp(-(((v.y - hips.y + 0.03) / 0.105) ** 2));
+    hem[3 * i + 2] = 0.025 * factor;
+    hem[3 * i] = 0.008 * factor * Math.sign(v.x);
   }
-  if (coat) flex.push(attribute("Hem", hem));
-  g.morphTargetsRelative = true;
-  g.morphAttributes.position = flex;
+  g.morphAttributes.position.push(attribute("Hem", hem));
 }
 // Simulate a damped spring over several cycles and keep the last settled loop.
 function spring(drive) {
@@ -175,8 +161,9 @@ function legSolver(rig, suffix) {
     return [thigh - upper, angle + upper - lower];
   };
 }
-export function performer(group, rig, p) {
+export function performer(group, rig, p, wasm) {
   const legs = { L: legSolver(rig, ".L"), R: legSolver(rig, ".R") };
+  const solve = muscleSolver(wasm, legs);
   const morphs = group.children.filter((x) => x.morphTargetInfluences?.length);
   const animated = new Set();
   const springs = {
@@ -237,15 +224,13 @@ export function performer(group, rig, p) {
     for (const s of [-1, 1]) {
       const side = s === 1 ? "L" : "R",
         suffix = "." + side;
-      const greeting =
-        wave && s === -1
-          ? Math.sin((Math.PI * Math.min(1, t / 0.72, (4 - t) / 0.72)) / 2) ** 2
-          : 0;
-      const swing = s * step;
-      const lift = 0.093 * scale * Math.max(0, s * Math.cos(phase * 4)) ** 2;
-      const [hip, knee] = walk
-        ? legs[side](swing * 0.212 * scale, lift, drop)
-        : [settings.stride * 0.005 * s, settings.knee * 0.01];
+      const { greeting, swing, hip, knee, flex, roll } = angles(
+        settings,
+        s,
+        running ? t : null,
+        legs[side],
+      );
+      solve(settings, s, running ? t : null, values);
       rotate("upperleg01" + suffix, hip, 0, 0);
       rotate("lowerleg01" + suffix, knee, 0, 0);
       rotate("foot" + suffix, -hip - knee, 0, 0);
@@ -256,21 +241,16 @@ export function performer(group, rig, p) {
         0,
       );
       const arm = settings.arms * 0.01 + (walk ? 0.125 : 0);
-      const bend = settings.bend * 0.014 + (walk ? 0.13 * (1 + swing) : 0);
+
       rotate(
         "upperarm01" + suffix,
         swing * 0.35 - 0.34 * greeting,
         0,
         -s * arm - greeting * 1.35,
       );
-      rotate(
-        "lowerarm01" + suffix,
-        -bend * (1 - greeting),
-        0,
-        -greeting * (1.17 + 0.27 * Math.sin(phase * 8)),
-      );
+      rotate("lowerarm01" + suffix, -flex, 0, -roll);
       rotate("wrist" + suffix, 0, 0, greeting * 0.22 * Math.cos(phase * 8));
-      values["Flex" + side] = Math.min(100, (bend + greeting) * 63);
+
       for (let finger = 2; finger <= 5; finger++)
         for (let joint = 1; joint <= 3; joint++)
           rotate(
