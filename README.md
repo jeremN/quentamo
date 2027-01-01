@@ -4,6 +4,14 @@
 
 ![Interface de Forma](docs/studio.png)
 
+### Comparaison dans Blender
+
+Même personnage Silas à 64 % de stylisation, même caméra, même éclairage, 640 × 640 pixels et 32 échantillons Cycles. La version de droite utilise le nouveau calcul de proportions, le relief de peau, la cornée transparente et les courbes de cheveux.
+
+| Avant, version 199abe3 | Avec les améliorations |
+| --- | --- |
+| ![Silas avant](docs/before.png) | ![Silas après](docs/after.png) |
+
 ## Lancement
 
 Avec Node 22.12+ et npm, depuis la racine du dépôt, exécuter les commandes suivantes.
@@ -26,6 +34,20 @@ Ouvrir l'adresse locale affichée. Pour produire une version statique, utiliser 
 
 ![Comparaison de six variantes](docs/variations.png)
 
+## Anatomie, chevelure et surfaces
+
+Les 18 réglages anatomiques supplémentaires couvrent notamment l’écartement des yeux, les tempes, le nez, le menton, la largeur du bassin et les longueurs des segments des bras et des jambes. Dans **Body**, les mesures au repos proviennent des centres articulaires du squelette. Elles ne représentent ni la circonférence du corps ni les dimensions extérieures du vêtement.
+
+Le réglage de taille applique les déformations des membres puis répartit la mise à l’échelle entre le corps et la tête autour du cou. Les mesures sont indicatives. Les curseurs extrêmes combinés peuvent dépasser les proportions naturelles.
+
+**Look → Hair** conserve la coiffure de base et ajoute des mèches effilées. Les guides suivent les directions de la texture et se rattachent aux triangles du modèle. Régler la densité à zéro pour un modèle léger. Le GLB embarque les rubans pondérés. Le convertisseur Blender garde ces rubans masqués et crée sept courbes de rendu par guide dans Groom. Les courbes sont attachées à la tête. Pour les cheveux longs, les pointes peuvent traverser les épaules dans certaines poses.
+
+**Look → Complexion** contrôle la brillance, le relief des pores et la coloration des joues. Les cartes de normales et de rugosité font 2048 × 2048 pixels. La cornée transparente a une géométrie distincte de l’iris. Dans Blender, le convertisseur ajoute le matériau de cornée, la diffusion sous la surface et deux niveaux de subdivision au rendu. La vue de travail conserve la résolution du maillage de base.
+
+**Pose → Muscle tension** règle l’effort volontaire. **Muscle response** règle l’amplitude des déformations. Le calcul à 120 Hz dans Rust modélise le délai de contraction et de relâchement, le raccourcissement et la variation du rayon à volume cylindrique constant. Chaque côté possède six zones, biceps, triceps, avant-bras, quadriceps, ischio-jambiers et mollet. Le système est une approximation par clés de forme localisées. Il ne résout pas la mécanique interne des fibres et des tendons.
+
+Les clips contiennent les poids animés sur la peau et la tenue. Dans Blender, modifier ces courbes pour une nouvelle animation. Une modification manuelle des os dans Blender ne relance pas le calcul Rust.
+
 ## Animation et Blender
 
 **Export** crée un GLB avec UV, textures intégrées, squelette de 163 os, quatre influences au maximum par sommet et 12 clés de forme faciales. La géométrie incorpore les proportions choisies. Dans Blender, passer par **Fichier → Importer → glTF 2.0**, puis activer l’aperçu des matériaux. Le GLB peut aussi servir dans un moteur compatible glTF.
@@ -36,7 +58,7 @@ Ouvrir l'adresse locale affichée. Pour produire une version statique, utiliser 
 | Include animation | Boucle de quatre secondes selon le mouvement choisi dans Pose |
 | All motions | Séquence de douze secondes avec repos, salut et marche sur place |
 
-Le mode Walk utilise la longueur des jambes sculptées pour calculer les angles des hanches et des genoux. Il prend la main sur les réglages manuels des jambes. Les animations comprennent des clignements et une correction du volume des manches lors de la flexion des bras. Un ressort amorti entraîne le bas des vestes compatibles.
+Le mode Walk utilise la longueur des jambes sculptées pour calculer les angles des hanches et des genoux. Il prend la main sur les réglages manuels des jambes. Les animations comprennent les clignements et les 12 déformations musculaires. Un ressort amorti entraîne le bas des vestes compatibles.
 
 ### Fichier de travail Blender
 
@@ -55,11 +77,14 @@ blender -b --python-exit-code 1 -P tools/blender.py -- Silas.glb Silas.blend
 
 - Rust et Bevy ECS composent les couches de déformation dans le module WASM. Le navigateur recalcule les positions articulaires et ajuste les accessoires.
 - Three.js gère la vue 3D et l’export glTF. Le moteur tente WebGPU avec repli WebGL 2. La validation locale a utilisé WebGL 2.
-- Les limites actuelles incluent des intersections possibles aux réglages extrêmes, les cheveux en cartes texturées, une correction locale des manches et une simulation limitée à la veste. Les volumes musculaires ne sont pas simulés physiquement. La peau naturelle reste une approximation temps réel.
+- Les limites actuelles incluent des intersections possibles aux réglages extrêmes, la base des cheveux en cartes texturées et la simulation de tissu limitée à la veste. La peau reste une approximation temps réel.
 
 Avec le serveur de développement actif et Chromium dans `/usr/bin/chromium`, lancer les tests suivants sous Linux. Les scripts écrivent leurs résultats dans /tmp. La variable URL permet de changer de serveur.
 
 ```sh
+cargo test --locked
+node tools/geometry.js
+node tools/guides.js
 node tools/test.js
 node tools/perform.js
 blender -b --python-exit-code 1 -P tools/blender.py -- /tmp/Showcase.glb /tmp/Showcase.blend
@@ -90,4 +115,12 @@ Pour régénérer les données avec Python, NumPy et Pillow, extraire le pack sy
 
 La police Inter, les icônes Lucide et les bibliothèques npm et Rust conservent leurs licences respectives.
 
-Après la génération du maillage, installer SciPy puis exécuter `python tools/detail.py CHEMIN_MAKEHUMAN/makehuman/data` pour reconstruire les déplacements du visage, l’occlusion et la texture de microrelief.
+Après la génération du maillage, installer SciPy puis exécuter `python tools/detail.py CHEMIN_MAKEHUMAN/makehuman/data` pour reconstruire les déplacements du visage, l’occlusion.
+
+Pour reproduire les ressources de détail, après pack.py et detail.py, lancer les commandes suivantes à la racine du projet. Les fichiers générés sont inclus dans public.
+
+```sh
+python tools/anatomy.py CHEMIN_MAKEHUMAN/makehuman/data
+python tools/groom.py
+python tools/surfaces.py
+```

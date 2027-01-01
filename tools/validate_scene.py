@@ -39,3 +39,27 @@ for frame in range(1,13):
 movement = max((x-y).length for x,y in zip(reference,vertices))
 print("Peak cloth displacement", movement)
 assert .00001 < movement < .35
+cloth.show_viewport=False
+rig=next(o for o in scene.objects if o.type=='ARMATURE')
+assert 'Cornea' in scene.objects
+material=skin.active_material
+bsdf=next(n for n in material.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+assert bsdf.inputs['Roughness'].is_linked and bsdf.inputs['Normal'].is_linked
+if 'Groom' in scene.objects:
+    hair=scene.objects['Groom']
+    assert hair.parent==rig and hair.parent_bone=='head'
+    print('Groom',len(hair.data.curves))
+    assert len(hair.data.curves)>0
+    for frame in (0,50,175):
+        scene.frame_set(frame)
+        root=hair.matrix_world @ hair.data.points[0].position
+        assert (root-rig.matrix_world @ rig.pose.bones['head'].head).length<.4
+for frame in (0,132,202):
+    scene.frame_set(frame)
+    for side in ('L','R'):
+        for muscle in ('Biceps','Triceps','Forearm','Quads','Hamstrings','Calf'):
+            name=muscle+side
+            a=skin.data.shape_keys.key_blocks[name].value
+            b=outfit.data.shape_keys.key_blocks[name].value
+            assert 0<=a<=1 and abs(a-b)<.0001
+print('Muscle shapes match between skin and outfit')

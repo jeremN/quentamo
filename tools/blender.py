@@ -17,7 +17,7 @@ for o in bpy.context.scene.objects:
     print(o.name,len(o.data.vertices),len(o.vertex_groups))
     assert o.find_armature()==rig and o.data.uv_layers
     assert all(abs(sum(g.weight for g in v.groups)-1)<.01 for v in o.data.vertices)
-    assert any(n.type=='TEX_IMAGE' and n.image and n.image.size[0] for n in o.active_material.node_tree.nodes)
+    assert o.name=='Cornea' or any(n.type=='TEX_IMAGE' and n.image and n.image.size[0] for n in o.active_material.node_tree.nodes)
 scene=bpy.context.scene
 def points(frame):
     scene.frame_set(frame)
@@ -227,20 +227,64 @@ if 'Fibres' in bpy.data.objects:
     surface.inputs['Color'].default_value=tuple(max(.008,c*.045) for c in tint[:3])+(1,)
     surface.inputs['Roughness'].default_value=.47
     surface.inputs['IOR'].default_value=1.28
-    material.node_tree.links.new(surface.outputs[0],nodes.get('Material Output').inputs[0])
+    # Keep a pigmented diffuse lobe under the glancing specular highlight.
+    pigment=nodes.new('ShaderNodeBsdfDiffuse')
+    pigment.inputs['Color'].default_value=tuple(max(.004,c*.026) for c in tint[:3])+(1,)
+    pigment.inputs['Roughness'].default_value=.65
+    mix=nodes.new('ShaderNodeMixShader')
+    mix.inputs[0].default_value=.18
+    material.node_tree.links.new(pigment.outputs[0],mix.inputs[1])
+    material.node_tree.links.new(surface.outputs[0],mix.inputs[2])
+    material.node_tree.links.new(mix.outputs[0],nodes.get('Material Output').inputs[0])
     curves.materials.append(material)
     print('Native hair curves',len(curves.curves))
+
+# Keep the iris under a Fresnel-weighted transparent surface. A transparent
+# branch transmits light to the painted iris without a second refraction.
+if 'Cornea' in bpy.data.objects:
+    lens=bpy.data.objects['Cornea']
+    mat=lens.active_material
+    tree=mat.node_tree
+    tree.nodes.clear()
+    def optical_node(kind,x,y):
+        node=tree.nodes.new('ShaderNode'+kind)
+        node.location=(x,y)
+        return node
+    out=optical_node('OutputMaterial',440,0)
+    fresnel=optical_node('Fresnel',-300,200)
+    fresnel.inputs['IOR'].default_value=1.376
+    trans=optical_node('BsdfTransparent',-300,0)
+    gloss=optical_node('BsdfAnisotropic',-300,-120)
+    gloss.inputs['Roughness'].default_value=.06
+    mix=optical_node('MixShader',150,0)
+    for i,source in enumerate((fresnel,trans,gloss)):
+        tree.links.new(source.outputs[0],mix.inputs[i])
+    tree.links.new(mix.outputs[0],out.inputs[0])
+    lens.visible_shadow=False
+    mat.diffuse_color=(.04,.04,.04,.08)
+    for name in ('Skin','Eyes','Cornea'):
+        obj=bpy.data.objects[name]
+        smooth=obj.modifiers.new('Portrait surface','SUBSURF')
+        smooth.levels=0
+        smooth.quality=2
+        smooth.use_limit_surface=False
+        smooth.render_levels=2
+        smooth.boundary_smooth='PRESERVE_CORNERS'
+        smooth.uv_smooth='PRESERVE_BOUNDARIES'
+        obj.data.polygons.foreach_set("use_smooth",[True]*len(obj.data.polygons))
 
 scene.world=bpy.data.worlds.new("Slate")
 scene.world.color=(.11,.13,.18)
 scene.render.engine='CYCLES'
 scene.cycles.use_denoising=False
-scene.cycles.samples=48
+scene.cycles.samples=96
+scene.cycles.sample_clamp_indirect=3.0
+scene.cycles.sample_clamp_direct=8.0
 scene.render.resolution_x=scene.render.resolution_y=1000
 skin=bpy.data.objects['Skin'].active_material
 shader=next(n for n in skin.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
-shader.inputs['Subsurface Weight'].default_value=.17
-shader.inputs['Subsurface Scale'].default_value=.002
+shader.inputs['Subsurface Weight'].default_value=.28
+shader.inputs['Subsurface Scale'].default_value=.00135
 shader.inputs['Subsurface Radius'].default_value=(1,.44,.25)
 bpy.ops.file.pack_all()
 assert all(n.image.packed_file for mat in bpy.data.materials if mat.use_nodes for n in mat.node_tree.nodes if n.type=='TEX_IMAGE')
