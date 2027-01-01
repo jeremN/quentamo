@@ -203,3 +203,21 @@ blender -b /tmp/Skin.blend -t 4 --python-exit-code 1 -P tools/validate_skin.py -
 ```
 
 Pour la coupe courte plaquée `short04`, le réglage de la ligne des cheveux agit aussi sur les tempes et les favoris. Deux projections latérales repèrent la limite entre la peau et la coiffure après sculpture. Les nouvelles mèches suivent le crâne et sont converties en courbes dans Blender. Le test `node tools/guides.js` contrôle les deux côtés sur les cinq morphologies.
+
+### Barbe, moustache et reflets
+
+Ouvrir `?preset=beard`. Dans **Look → Facial hair**, régler séparément la densité de la barbe et de la moustache, puis leur longueur et leur couleur communes. **Beard shadow** ajoute une pigmentation de rasage. **Hair → Fibre sheen** modifie le reflet des cheveux et de la barbe. Les anciens personnages JSON gardent leurs réglages de rasage et démarrent sans nouveaux poils.
+
+Les follicules sont échantillonnés une fois sur les triangles du visage hm08. Chaque guide suit les poids du squelette et les cibles d’expression de son triangle. La clé `jawOpen` corrige l’écart entre le déplacement du guide et celui de son point d’attache. Les poils courts restent solidaires de la peau, sans simulation de collisions entre les pointes et les lèvres. Dans le studio et le GLB, les guides utilisent des rubans effilés et des tangentes transversales. Le reflet directionnel du GLB dépend de la prise en charge de `KHR_materials_anisotropy` dans le lecteur.
+
+Le convertisseur crée les courbes **Beard groom** et garde le maillage **Beard** masqué comme support animé. Le modificateur **Facial dynamics** applique les déplacements des guides aux courbes. Éditer les expressions sur **Skin**. Les clés de la barbe suivent les valeurs par pilotes. Les poils utilisent une couleur de matériau et des variations de couleur par sommet dans le GLB, sans texture externe.
+
+Les commandes ci-dessous vérifient les cinq morphologies, capturent trois expressions et exportent la dernière pose souriante avec le clip de douze secondes. Lancer Vite sur le port 5173 pour les captures.
+
+```sh
+node tools/guides.js
+node tools/beard.js
+EXPORT=1 node tools/beard-preview.js Beard
+blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- /tmp/Beard.glb /tmp/Beard.blend
+blender -b /tmp/Beard.blend -t 4 --python-exit-code 1 -P tools/validate_skin.py -P tools/validate_scene.py -P tools/validate_beard.py
+```

@@ -1,8 +1,18 @@
 """blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- input.glb output.blend"""
-import bpy,sys,os
+import bpy,sys,os,json,struct
 if not bpy.app.background:
     raise RuntimeError("Run this converter in a fresh Blender background process with -b")
 source,dest=sys.argv[sys.argv.index('--')+1:]
+# Vertex-coloured materials may retain Blender's grey viewport default.
+# Read their linear tint from the source instead of using diffuse_color.
+with open(source,'rb') as binary:
+    binary.seek(12)
+    length,kind=struct.unpack('<I4s',binary.read(8))
+    assert kind==b'JSON'
+    materials=json.loads(binary.read(length)).get('materials',[])
+tints={m.get('name'):m.get('pbrMetallicRoughness',{}).get('baseColorFactor',[1,1,1,1])
+       for m in materials}
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.abspath(source),bone_heuristic='BLENDER',disable_bone_shape=True)
 rig=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
@@ -12,12 +22,17 @@ for o in bpy.context.scene.objects:
     if o.type!='MESH': continue
     if o.data.shape_keys:
         name=o.active_material.name
-        if name in bpy.data.objects and bpy.data.objects[name].type=='EMPTY': bpy.data.objects[name].name=name+' channel'
+        if name in bpy.data.objects and bpy.data.objects[name].type=='EMPTY':
+            channel=bpy.data.objects[name]
+            for prop in ('guides','sheen','hairline'):
+                if prop in channel:
+                    o[prop]=channel[prop]
+            channel.name=name+' channel'
         o.name=name
     print(o.name,len(o.data.vertices),len(o.vertex_groups))
     assert o.find_armature()==rig and o.data.uv_layers
     assert all(abs(sum(g.weight for g in v.groups)-1)<.01 for v in o.data.vertices)
-    assert o.name=='Cornea' or any(n.type=='TEX_IMAGE' and n.image and n.image.size[0] for n in o.active_material.node_tree.nodes)
+    assert o.name=='Cornea' or (o.name=='Beard' and o.data.color_attributes) or any(n.type=='TEX_IMAGE' and n.image and n.image.size[0] for n in o.active_material.node_tree.nodes)
 scene=bpy.context.scene
 def points(frame):
     scene.frame_set(frame)
@@ -55,7 +70,8 @@ if showcase:
         scene.timeline_markers.new(label,frame=frame)
 scene.frame_set(0)
 # Keep attached facial details synchronized when editing shape keys in Blender.
-for name in ['Brows','Lashes']:
+for name in ['Brows','Lashes','Beard']:
+    if name not in bpy.data.objects: continue
     key_data=bpy.data.objects[name].data.shape_keys
     if not key_data: continue
     key_data.animation_data_clear()
@@ -182,28 +198,31 @@ if 'Hair' in bpy.data.objects:
     hair.inputs['Specular IOR Level'].default_value=.095
 # The GLB carries skinned tapered ribbons. For Cycles use their centrelines
 # to seed editable hair curves with coherent neighbouring strands.
-if 'Fibres' in bpy.data.objects:
+for ribbon in ('Fibres','Beard'):
+    if ribbon not in bpy.data.objects: continue
+    facial = ribbon == 'Beard'
+    steps = 3 if facial else 9
     import numpy as np
-    fibres=bpy.data.objects['Fibres']
+    fibres=bpy.data.objects[ribbon]
     mesh=fibres.data
-    count=len(mesh.vertices)//18
-    assert len(mesh.vertices)==count*18
+    count=len(mesh.vertices)//(2*steps)
+    assert len(mesh.vertices)==count*2*steps
     coords=np.empty(len(mesh.vertices)*3,dtype=np.float32)
     mesh.vertices.foreach_get('co',coords)
-    pairs=coords.reshape(count,9,2,3)
+    pairs=coords.reshape(count,steps,2,3)
     spine=pairs.mean(axis=2)
     span=pairs[:,:,1]-pairs[:,:,0]
     assert np.linalg.norm(span,axis=-1).max()<.003
     rng=np.random.default_rng(815)
-    children=7
-    u=np.linspace(0,1,9)[None,None,:,None]
+    children=3 if facial else 7
+    u=np.linspace(0,1,steps)[None,None,:,None]
     offset=rng.uniform(-1.25,1.25,(count,children,1,1))
     noise=rng.normal(size=(count,children,1,3))
     phase=rng.uniform(0,6.28,(count,children,1,1))
     paths=spine[:,None]+span[:,None]*offset
-    paths+=.00036*noise*(.4+u)*np.sin(5*u+phase)
+    paths+=(.00013*u if facial else .00036*(.4+u))*noise*np.sin(5*u+phase)
     curves=bpy.data.hair_curves.new('Combed strands')
-    curves.add_curves([9]*(count*children))
+    curves.add_curves([steps]*(count*children))
     curves.attributes['position'].data.foreach_set('vector',paths.astype(np.float32).ravel())
     radius=curves.attributes.new('radius','FLOAT','POINT')
     widths=rng.uniform(.000035,.000068,(count,children,1,1))*(1-.88*u**2)
@@ -212,7 +231,7 @@ if 'Fibres' in bpy.data.objects:
     if 0 < fringe <= count:
         widths[-fringe:] *= .52
     radius.data.foreach_set('value',widths.astype(np.float32).ravel())
-    strands=bpy.data.objects.new('Groom',curves)
+    strands=bpy.data.objects.new('Beard groom' if facial else 'Groom',curves)
     scene.collection.objects.link(strands)
     rig.data.pose_position='REST'
     strands.parent=rig
@@ -225,11 +244,12 @@ if 'Fibres' in bpy.data.objects:
     bpy.context.view_layer.update()
     # Sample the evaluated GLB ribbon in Groom space. This includes bone
     # deformation, animated shape keys and manual poses made in Blender.
-    if mesh.shape_keys and 'TailLeft' in mesh.shape_keys.key_blocks:
-        graph=bpy.data.node_groups.new('Tail dynamics','GeometryNodeTree')
+    if facial or (mesh.shape_keys and 'TailLeft' in mesh.shape_keys.key_blocks):
+        binding='Facial dynamics' if facial else 'Tail dynamics'
+        graph=bpy.data.node_groups.new(binding,'GeometryNodeTree')
         graph.interface.new_socket(name='Geometry',in_out='INPUT',socket_type='NodeSocketGeometry')
         graph.interface.new_socket(name='Geometry',in_out='OUTPUT',socket_type='NodeSocketGeometry')
-        mod=strands.modifiers.new('Tail dynamics','NODES')
+        mod=strands.modifiers.new(binding,'NODES')
         mod.node_group=graph
         def node(kind,x,y):
             item=graph.nodes.new(kind)
@@ -241,7 +261,7 @@ if 'Fibres' in bpy.data.objects:
         info.transform_space='RELATIVE'
         info.inputs['Object'].default_value=fibres
         position=node('GeometryNodeInputPosition',-980,-10)
-        ids=np.repeat(np.arange(count*9,dtype=np.int32).reshape(count,1,9),children,axis=1).ravel()*2
+        ids=np.repeat(np.arange(count*steps,dtype=np.int32).reshape(count,1,steps),children,axis=1).ravel()*2
         midpoint=node('ShaderNodeVectorMath',-160,140)
         midpoint.operation='ADD'
         for side in range(2):
@@ -278,12 +298,15 @@ if 'Fibres' in bpy.data.objects:
     # Leave the original skinned ribbons available for game export.
     fibres.hide_render=True
     fibres.hide_set(True)
-    material=bpy.data.materials.new('Hair fibres')
+    material=bpy.data.materials.new('Beard fibres' if facial else 'Hair fibres')
     material.use_nodes=True
     nodes=material.node_tree.nodes
     surface=nodes.new('ShaderNodeBsdfHairPrincipled')
     surface.parametrization='COLOR'
-    tint=fibres.active_material.diffuse_color
+    tint=tints.get(ribbon,fibres.active_material.diffuse_color)
+    if facial:
+        # The beard tint is already a hair colour. Scalp tint modulates a dark texture.
+        tint=tuple(c*18 for c in tint[:3])
     surface.inputs['Color'].default_value=tuple(max(.008,c*.045) for c in tint[:3])+(1,)
     sheen=fibres.get('sheen', 64)/100
     surface.inputs['Roughness'].default_value=.56-.17*sheen
@@ -299,7 +322,7 @@ if 'Fibres' in bpy.data.objects:
     material.node_tree.links.new(surface.outputs[0],mix.inputs[2])
     material.node_tree.links.new(mix.outputs[0],nodes.get('Material Output').inputs[0])
     curves.materials.append(material)
-    print('Native hair curves',len(curves.curves))
+    print(ribbon,'native curves',len(curves.curves))
 
 # Keep the iris under a Fresnel-weighted transparent surface. A transparent
 # branch transmits light to the painted iris without a second refraction.
