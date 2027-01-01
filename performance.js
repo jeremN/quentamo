@@ -26,6 +26,8 @@ export const defaults = {
   fibres: 65,
   volume: 62,
   flyaways: 12,
+  stubble: 0,
+  freckles: 0,
   pores: 55,
   gloss: 38,
   flush: 40,

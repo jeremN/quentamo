@@ -1,4 +1,4 @@
-import { eyeFaces, cornea } from "./surface.js";
+import { eyeFaces, cornea, complexion } from "./surface.js";
 import { groom } from "./groom.js";
 import { muscleShapes } from "./muscle.js";
 import { registerAnatomy, anatomyGains } from "./anatomy.js";
@@ -136,6 +136,8 @@ export async function initialize() {
     const maps = await Promise.all(
       items.map(([, id, file]) => load(file || db.parts[id].tex)),
     );
+    const pigment = await complexion(maps[0], p, load);
+    if (pigment) maps[0] = pigment;
     const normals = await Promise.all(
       items.map(([label, id]) =>
         label === "Skin"
@@ -357,6 +359,7 @@ export async function initialize() {
       rig,
       skeleton,
       dispose() {
+        pigment?.dispose();
         skeleton.dispose();
         group.children
           .filter((x) => x.isMesh)

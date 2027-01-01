@@ -51,3 +51,25 @@ export function cornea() {
     envMapIntensity: 1.8,
   });
 }
+
+// Bake the chosen pigment into the exported base colour. Keep shared source
+// textures immutable so multiple variations can render concurrently.
+export async function complexion(skin, p, load) {
+  if (!p.stubble && !p.freckles) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = skin.image.width;
+  canvas.height = skin.image.height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(skin.image, 0, 0);
+  for (const key of ["freckles", "stubble"]) {
+    if (!p[key]) continue;
+    const mask = await load(key + ".png");
+    ctx.globalAlpha = p[key] / 100;
+    ctx.drawImage(mask.image, 0, 0, canvas.width, canvas.height);
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.name = "Complexion";
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}

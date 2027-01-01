@@ -22,6 +22,13 @@ try {
     timeout: 90000,
   });
   const id = process.argv[2] || "v3";
+  if (process.env.CHARACTER) {
+    await page.evaluate(
+      () => delete document.querySelector("#stage").dataset.model,
+    );
+    await page.locator("#file").setInputFiles(process.env.CHARACTER);
+    await page.waitForSelector("#stage[data-model]", { timeout: 90000 });
+  }
   await page.screenshot({ path: "/tmp/" + id + ".png" });
   if (process.env.EXPORT) {
     await page.click("#export");

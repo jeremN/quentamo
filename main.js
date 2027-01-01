@@ -118,6 +118,8 @@ const panels = {
       ["pores", "Microrelief", 0, 100],
       ["gloss", "Skin sheen", 0, 100],
       ["flush", "Cheek warmth", 0, 100],
+      ["stubble", "Beard shadow", 0, 100],
+      ["freckles", "Freckles", 0, 100],
       [
         "iris",
         "Iris",
