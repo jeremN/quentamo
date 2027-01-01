@@ -199,6 +199,18 @@ elif rig.animation_data and rig.animation_data.action and 'Curl' in rig.animatio
     scene.camera.data.lens=60
     scene.timeline_markers.new('Peak contraction',frame=48)
     scene.frame_set(48)
+    # Follow the middle knuckle without inheriting the wrist rotation.
+    knuckle='finger3-1.L'
+    span=(rig.data.bones[knuckle].head_local-rig.data.bones['wrist.L'].head_local).length
+    offset=Vector((2,-4.7,.8))*span
+    hand=place(bpy.data.cameras.new('Hand detail'),offset)
+    hand.rotation_euler=(-offset).to_track_quat('-Z','Y').to_euler()
+    hand.data.lens=72
+    hand.data.clip_start=.01
+    follow=hand.constraints.new('COPY_LOCATION')
+    follow.target=rig
+    follow.subtarget=knuckle
+    follow.use_offset=True
 if 'Hair' in bpy.data.objects:
     hair=next(n for n in bpy.data.objects['Hair'].active_material.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
     hair.inputs['Anisotropic'].default_value=.5
@@ -396,7 +408,7 @@ def regional_skin(material, principled):
     parts = node("SeparateXYZ", "Tissue profile", -1420, 650)
     link(field.outputs["Vector"], parts.inputs[0])
     # Reddening (Z) is already in COLOR_0. Let Cycles trace scattering
-    # through the ear with a longer mean free path at thin vertices.
+    # through ears and fingers with a longer mean free path at thin vertices.
     weight = node("Math", "Regional diffusion", -1140, 750)
     weight.operation = 'MULTIPLY_ADD'
     weight.use_clamp = True
@@ -404,7 +416,7 @@ def regional_skin(material, principled):
     link(parts.outputs[1],weight.inputs[0])
     link(parts.outputs[0],weight.inputs[2])
     link(weight.outputs[0],principled.inputs["Subsurface Weight"])
-    radius = node("Math", "Ear scattering distance", -1140, 510)
+    radius = node("Math", "Tissue scattering distance", -1140, 510)
     radius.operation = 'MULTIPLY_ADD'
     radius.inputs[1].default_value = .018
     radius.inputs[2].default_value = .00135

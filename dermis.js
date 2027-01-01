@@ -4,7 +4,7 @@ const { smoothstep, clamp } = MathUtils;
 
 // Locate tissue on the undeformed hm08 mesh, then measure the actual
 // distance to the opposite surface on the sculpted character.
-export function tissueRegions(base, part) {
+export function tissueRegions(base, part, bones) {
   const area = new Float32Array(base.length);
   const ears = [];
   for (const id of new Set(part.src)) {
@@ -36,26 +36,43 @@ export function tissueRegions(base, part) {
       1,
     );
   }
-  const faces = [];
+  // Isolate each digit before ray casting so neighbouring fingers cannot
+  // be mistaken for the far side of the same fingertip.
+  const digits = new Map();
+  part.src.forEach((v, i) => {
+    for (let k = 4 * i; k < 4 * i + 4; k++) {
+      const match = /^finger([1-5])-([23])\.([LR])$/.exec(bones[part.bi[k]][0]);
+      const w = part.bw[k];
+      if (!match || w < 0.01) continue;
+      const key = match[1] + match[3];
+      if (!digits.has(key)) digits.set(key, { ids: new Set(), faces: [] });
+      digits.get(key).ids.add(v);
+      const strength = w * (match[2] === "3" ? 1 : 0.32);
+      area[3 * v] = Math.max(area[3 * v], 0.24 + 0.32 * strength);
+      area[3 * v + 1] = Math.max(area[3 * v + 1], strength);
+      area[3 * v + 2] = Math.max(area[3 * v + 2], 0.54 * strength);
+    }
+  });
+  const earIds = new Set(ears);
+  const patches = [{ ids: earIds, faces: [] }, ...digits.values()];
   for (let i = 0; i < part.idx.length; i += 3) {
     const tri = part.idx.slice(i, i + 3).map((k) => part.src[k]);
-    if (tri.some((id) => area[3 * id + 1] > 0)) faces.push(tri);
+    if (tri.some((id) => area[3 * id + 1] > 0))
+      for (const patch of patches)
+        if (tri.some((id) => patch.ids.has(id))) patch.faces.push(tri);
   }
-  return { area, ears, faces };
+  return { area, patches };
 }
 
-function earTransmission(regions, pos, normal, src) {
-  const { ears, faces } = regions;
-  const points = new Map(),
-    index = new Map();
-  src.forEach((v, i) => index.set(v, i));
+function transmission({ ids, faces }, pos, normal, index) {
+  const points = new Map();
   for (const tri of faces)
     for (const v of tri)
       if (!points.has(v)) points.set(v, new Vector3().fromArray(pos, 3 * v));
   const result = new Map(),
     ray = new Ray(),
     hit = new Vector3();
-  for (const id of ears) {
+  for (const id of ids) {
     ray.origin.copy(points.get(id));
     ray.direction.fromBufferAttribute(normal, index.get(id)).negate();
     let thickness = 0.018;
@@ -80,7 +97,7 @@ function earTransmission(regions, pos, normal, src) {
     result.set(id, Math.exp(-thickness / 0.006));
   }
   // Soften the discontinuities at grazing rays and folded cartilage.
-  const accum = new Map(ears.map((id) => [id, [result.get(id) * 3, 3]]));
+  const accum = new Map([...ids].map((id) => [id, [result.get(id) * 3, 3]]));
   for (const tri of faces)
     for (const v of tri) {
       if (!accum.has(v)) continue;
@@ -99,9 +116,14 @@ function earTransmission(regions, pos, normal, src) {
 // transmission, Z local blood colour. Duplicated UV vertices share one value.
 export function tissueProfile(regions, pos, normal, src, p) {
   const { area } = regions;
-  const through = p.translucency
-    ? earTransmission(regions, pos, normal, src)
-    : new Map();
+  const through = new Map();
+  if (p.translucency) {
+    const index = new Map();
+    src.forEach((v, i) => index.set(v, i));
+    for (const patch of regions.patches)
+      for (const [id, value] of transmission(patch, pos, normal, index))
+        through.set(id, value);
+  }
   const data = new Float32Array(src.length * 3);
   const realism = 1 - p.style * 0.006;
   src.forEach((v, i) => {
@@ -115,7 +137,7 @@ export function tissueProfile(regions, pos, normal, src, p) {
 }
 
 // Studio approximation. Three's standard BRDF continues to handle reflected
-// light. Only the key's shadow transition and backlit pinna get extra light.
+// light. Only the key's shadow transition and backlit ears and fingers get extra light.
 export function tissueLight(skin, tsl) {
   const mat = skin.material;
   const keyDir = new Vector3(),

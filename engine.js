@@ -59,7 +59,11 @@ export async function initialize() {
   const wasm = mod.instance.exports,
     n = db.count * 3;
   let beardField;
-  const tissue = tissueRegions(new Float32Array(bytes, 0, n), db.parts.skin);
+  const tissue = tissueRegions(
+    new Float32Array(bytes, 0, n),
+    db.parts.skin,
+    db.bones,
+  );
   db.layers.forEach((key, i) => {
     const ptr = wasm.add_layer(n);
     new Float32Array(wasm.memory.buffer, ptr, n).set(

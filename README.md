@@ -74,6 +74,14 @@ Télécharger [le profil naturel](public/natural.json) puis le charger avec le b
 
 **Pose → Muscle tension** règle l’effort volontaire. **Muscle response** règle l’amplitude des déformations. Le calcul à 120 Hz dans Rust modélise le délai de contraction et de relâchement, le raccourcissement et la variation du rayon à volume cylindrique constant. Chaque côté possède six zones, biceps, triceps, avant-bras, quadriceps, ischio-jambiers et mollet. Le système est une approximation par clés de forme localisées. Il ne résout pas la mécanique interne des fibres et des tendons.
 
+### Mains et épaules
+
+Avec `/?preset=flex&view=hand`, la caméra suit la main gauche. Faire glisser le curseur de temps entre 0 et 2 secondes pour passer de la détente à la contraction. Dans **Pose → Hands**, **Finger curl** ferme les doigts, **Finger spread** règle leur écartement à l’ouverture et **Thumb opposition** avance ou retarde le pouce. **Knuckle relief** module le relief des articulations et des tendons extenseurs. La prise suit une trajectoire prédéfinie dans le repère de la paume. Elle ne s’adapte pas à la surface d’un objet tenu.
+
+**Pose → Upper body → Clavicle lift** répartit la levée du bras entre la clavicule et l’épaule en conservant la direction demandée. Essayer **Wave** pour le voir sur le bras droit. La réponse du deltoïde s’applique à la peau et au vêtement. La commande **Muscle response** règle son intensité.
+
+Le test `node tools/hand.js` contrôle les trajectoires articulaires et le relief sur cinq profils. Les distances sont mesurées entre les axes des phalanges. Elles ne constituent pas une détection de collisions entre les surfaces de la peau. Dans le fichier Blender issu du clip **Biceps curl**, activer la caméra **Hand detail** pour suivre le majeur gauche. La caméra **Upper body** reste la vue par défaut.
+
 ### Flexion des bras
 
 Ouvrir `/?preset=flex` pour voir [Silas](public/flex.json) en pleine contraction, puis appuyer sur lecture. Pour un autre personnage, choisir **Pose → Clip → Biceps curl**. Le bouton biceps recadre le haut du corps. Le clip de quatre secondes suit le plan épaule-coude-poignet de chaque bras et ferme progressivement les doigts. Le raccourcissement est estimé entre l’épaule et un point situé à 18 % de la longueur de l’avant-bras.
@@ -199,9 +207,9 @@ blender -b /tmp/Expression.blend -t 4 --python-exit-code 1 -P tools/validate_exp
 
 ### Peau et contre-jour
 
-Ouvrir `?preset=backlight`, puis **Look → Complexion**. **Skin diffusion** adoucit les transitions de lumière, **Ear transmission** règle le contre-jour des oreilles et **Blood tint** module les teintes des lèvres, des paupières, du nez, des joues et des oreilles. L’icône du soleil change l’éclairage. Les anciens personnages JSON prennent les valeurs par défaut de ces trois réglages.
+Ouvrir `?preset=backlight`, puis **Look → Complexion**. **Skin diffusion** adoucit les transitions de lumière, **Thin skin transmission** règle le contre-jour des oreilles et des doigts et **Blood tint** module les teintes des lèvres, des paupières, du nez, des joues, des oreilles et des doigts. L’icône du soleil change l’éclairage. Les anciens personnages JSON prennent les valeurs par défaut de ces trois réglages.
 
-Le maillage de référence sert à repérer les zones. Sur chaque oreille sculptée, des rayons partent des sommets vers la face opposée pour estimer l’épaisseur locale. Le studio utilise une approximation directionnelle en temps réel. Le GLB embarque la teinte dans les couleurs des sommets et les trois champs dans l’attribut personnalisé `_DERMIS`. Un lecteur glTF standard peut ignorer cet attribut. Le convertisseur Blender module le poids et la distance de diffusion du Principled BSDF en mode Random Walk. Les anciens GLB conservent leur réglage uniforme.
+Le maillage de référence sert à repérer les zones. Sur chaque oreille et chaque doigt sculpté, des rayons partent des sommets vers la face opposée pour estimer l’épaisseur locale. Les poids des phalanges permettent de tester chaque doigt séparément au repos. Le studio utilise une approximation directionnelle en temps réel. Le GLB embarque la teinte dans les couleurs des sommets et les trois champs dans l’attribut personnalisé `_DERMIS`. Un lecteur glTF standard peut ignorer cet attribut. Le convertisseur Blender module le poids et la distance de diffusion du Principled BSDF en mode Random Walk. Les anciens GLB conservent leur réglage uniforme.
 
 Pour vérifier les cinq personnages, lancer `node tools/dermis.js`. Avec Vite sur le port 5173, `EXPORT=1 node tools/skin-preview.js Skin` capture les réglages désactivés, activés et sous lumière froide, puis exporte le personnage animé. Convertir et vérifier avec les commandes suivantes.
 

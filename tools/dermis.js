@@ -32,10 +32,29 @@ for (const preset of presets) {
   );
   assert(values.length > 200 && Math.max(...values) > 0.15);
   assert(d.array.every((x) => Number.isFinite(x) && x >= 0 && x <= 1));
+  const digits = new Set();
   for (let i = 0; i < d.count; i++) {
-    if (pos.getY(i) < m.rig.head.origin.y - 0.08) assert.equal(d.getY(i), 0);
+    if (pos.getY(i) < m.rig.head.origin.y - 0.08 && d.getY(i) > 0) {
+      let finger = false;
+      for (let k = 0; k < 4; k++) {
+        const bone =
+          skin.skeleton.bones[
+            skin.geometry.attributes.skinIndex.getComponent(i, k)
+          ];
+        if (
+          !bone.name.startsWith("finger") ||
+          skin.geometry.attributes.skinWeight.getComponent(i, k) < 0.01
+        )
+          continue;
+        finger = true;
+        if (d.getY(i) > 0.03)
+          digits.add(bone.name.split("-")[0] + bone.name.at(-1));
+      }
+      assert(finger);
+    }
     if (Math.abs(pos.getX(i)) < 0.04) assert.equal(d.getY(i), 0);
   }
+  assert.equal(digits.size, 10);
   const off = await build({
     ...p,
     diffusion: 0,

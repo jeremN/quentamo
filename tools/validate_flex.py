@@ -24,3 +24,27 @@ for i, (a, b, c) in enumerate(zip(rest, peak, end)):
     else:
         assert b > a + .15
 print("Flex verified", rest, peak, end)
+
+# Camera follows the hand in world space while each phalanx has its own rotation.
+from bpy_extras.object_utils import world_to_camera_view
+
+rig = next(o for o in scene.objects if o.type == "ARMATURE")
+camera = scene.objects["Hand detail"]
+bones = rig.pose.bones
+fingers = [f"finger{digit}-{joint}.{side}" for side in "LR"
+           for digit in range(1, 6) for joint in range(1, 4)]
+poses = []
+for frame in (0, 24, 48, 72, 96):
+    scene.frame_set(frame)
+    center = rig.matrix_world @ bones["finger3-1.L"].head
+    coords = world_to_camera_view(scene, camera, center)
+    assert abs(coords.x-.5) < .001 and abs(coords.y-.5) < .001 and coords.z > 0
+    poses.append([bones[name].matrix_basis.to_quaternion() for name in fingers])
+    for side in "LR":
+        assert abs(keys[0]["Deltoid"+side].value-keys[1]["Deltoid"+side].value) < .0001
+        if frame == 48:
+            assert keys[0]["Knuckles"+side].value > .65
+for start, peak, end in zip(poses[0], poses[2], poses[4]):
+    assert abs(start.dot(peak)) < .99999
+    assert abs(start.dot(end)) > .99999
+print("Verified 30 finger rotations and hand camera")
