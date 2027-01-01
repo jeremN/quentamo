@@ -1,3 +1,4 @@
+import { jointShapes } from "./joints.js";
 import { follicles, growBeard } from "./beard.js";
 import { tissueRegions, tissueProfile } from "./dermis.js";
 import { expressionRelief } from "./wrinkles.js";
@@ -219,6 +220,7 @@ export async function initialize() {
     }
     group.updateMatrixWorld(true);
     const skeleton = new T.Skeleton(db.bones.map(([k]) => rig[k].bone));
+    const curves = {};
     const hidden = new Set([
       ...db.parts[p.outfit].hide,
       ...db.parts.shoes01.hide,
@@ -281,8 +283,17 @@ export async function initialize() {
       );
       if (["Skin", "Lashes", "Brows"].includes(label))
         attachFace(g, db.parts[id], layers, label);
-      if (label === "Skin" || label === "Outfit")
+      if (label === "Skin" || label === "Outfit") {
         muscleShapes(g, rig, skeleton, p, label === "Outfit");
+        jointShapes(
+          g,
+          rig,
+          skeleton,
+          label === "Skin" ? idx : null,
+          curves,
+          p.glide,
+        );
+      }
       if (label === "Outfit")
         garment(
           g,
@@ -416,7 +427,7 @@ export async function initialize() {
       group.getObjectByName("Skin"),
       relief,
     );
-    const { pose, clip, reset } = performer(group, rig, p, wasm);
+    const { pose, clip, reset } = performer(group, rig, p, wasm, curves);
     const [upperLip, lowerLip] = [474, 523].map((id) =>
       db.parts.skin.src.indexOf(id),
     );

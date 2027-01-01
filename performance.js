@@ -37,6 +37,7 @@ export const defaults = {
   motion: "Idle",
   secondary: 70,
   effort: 12,
+  jointVolume: 100,
   glide: 64,
   response: 88,
   fibres: 65,
@@ -208,7 +209,7 @@ function blinkPulse(dt) {
     1 - T.MathUtils.smoothstep(Math.abs(dt), 0.013, dt < 0 ? 0.084 : 0.149)
   );
 }
-export function performer(group, rig, p, wasm) {
+export function performer(group, rig, p, wasm, curves) {
   const legs = { L: legSolver(rig, ".L"), R: legSolver(rig, ".R") };
   const solve = muscleSolver(wasm, legs);
   const tail = tailSolver();
@@ -321,6 +322,11 @@ export function performer(group, rig, p, wasm) {
         legs[side],
       );
       solve(settings, s, running ? t : null, values);
+      values["Elbow" + side] =
+        settings.jointVolume *
+        Math.min(1, curves["Elbow" + side](flex) + curves["Roll" + side](roll));
+      values["Knee" + side] =
+        settings.jointVolume * curves["Knee" + side](knee);
       rotate("upperleg01" + suffix, hip, 0, 0);
       rotate("lowerleg01" + suffix, knee, 0, 0);
       rotate("foot" + suffix, -hip - knee, 0, 0);

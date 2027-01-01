@@ -195,6 +195,7 @@ const panels = {
       ["motion", "Clip", { Idle: "Idle", Walk: "Walk in place", Wave: "Wave" }],
       ["secondary", "Hem motion", 0, 100],
       ["effort", "Muscle tension", 0, 100],
+      ["jointVolume", "Joint volume", 0, 100],
       ["response", "Muscle response", 0, 100],
     ],
     [
