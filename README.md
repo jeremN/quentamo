@@ -18,29 +18,61 @@ Ouvrir l'adresse locale affichée. Pour produire une version statique, utiliser 
 ## Créer et comparer
 
 1. Choisir un des cinq personnages. Faire glisser pour tourner et utiliser la molette pour zoomer.
-2. Dans **Face**, régler **Stylization** pour modifier la géométrie des pommettes, des yeux, du nez et du menton. Le curseur modifie des formes anatomiques. Le matériau reste le même.
-3. Dans **Body**, ajuster la stature et la musculature. Dans **Look**, choisir les textures, la coiffure et les vêtements.
-4. Utiliser **Pin reference** pour figer la moitié gauche de la vue. Garder la même caméra pour comparer. Les dés génèrent une variation du visage. Les flèches permettent d’annuler et de rétablir les modifications.
-5. Avec **Pose**, régler le haut du corps. **Idle** lance un cycle de quatre secondes. **Save** télécharge les paramètres JSON. Le dossier permet de les recharger.
+2. Dans **Face**, régler **Stylization** pour modifier le relief du visage et l’éclairage des facettes. Les réglages de **Body** changent la silhouette. **Look** permet de choisir les textures, le grain de peau, la brillance, la couleur des joues, les cheveux et les vêtements.
+3. Ouvrir **Variations**. La première ligne présente le même visage à 0, 45 et 95 % de stylisation. La deuxième ajoute trois variations de proportions. Modifier **Seed** et cliquer sur **Generate** pour explorer un autre lot. La même graine appliquée au même personnage de départ reproduit le même lot.
+4. Cliquer sur un portrait pour l’adopter. **Pin reference** fige la moitié gauche de la vue. Garder la même caméra pour comparer. Les dés génèrent une variation aléatoire du visage. Les flèches permettent d’annuler et de rétablir les modifications.
+5. Avec **Act**, contrôler les yeux, la bouche, les sourcils et le nez. Dans **Pose**, régler la posture, les doigts et les jambes. Choisir un mouvement et appuyer sur lecture. La barre du bas permet d’examiner une image. Le bouton de retour à gauche de cette barre rétablit la pose manuelle.
+6. **Save** télécharge les paramètres JSON. Le dossier permet de les recharger, y compris les fichiers de la première version. Conserver ce fichier pour reprendre la sculpture.
 
-## Blender
+![Comparaison de six variantes](docs/variations.png)
 
-**Export** crée un GLB avec UV, textures intégrées, squelette de 163 os et quatre influences au maximum par sommet. Cocher l’animation pour inclure la pose courante et le cycle. Sans animation, le fichier s’ouvre en pose de repos. Dans Blender, passer par **Fichier → Importer → glTF 2.0**, puis activer l’aperçu des matériaux. Sélectionner l’armature en mode Pose pour l’animer.
+## Animation et Blender
 
-Pour créer un fichier Blender avec caméra et éclairage de portrait, exporter le modèle Silas avec animation et lancer la commande suivante avec Blender 4.3.
+**Export** crée un GLB avec UV, textures intégrées, squelette de 163 os, quatre influences au maximum par sommet et 12 clés de forme faciales. La géométrie incorpore les proportions choisies. Dans Blender, passer par **Fichier → Importer → glTF 2.0**, puis activer l’aperçu des matériaux. Le GLB peut aussi servir dans un moteur compatible glTF.
+
+| Choix d’export | Résultat |
+| --- | --- |
+| Animation désactivée | Squelette au repos avec clés de forme éditables |
+| Include animation | Boucle de quatre secondes selon le mouvement choisi dans Pose |
+| All motions | Séquence de douze secondes avec repos, salut et marche sur place |
+
+Le mode Walk utilise la longueur des jambes sculptées pour calculer les angles des hanches et des genoux. Il prend la main sur les réglages manuels des jambes. Les animations comprennent des clignements et une correction du volume des manches lors de la flexion des bras. Un ressort amorti entraîne le bas des vestes compatibles.
+
+### Fichier de travail Blender
+
+Pour ajouter les commandes IK, les caméras, le matériau de peau avec diffusion sous la surface et l’éclairage, lancer le convertisseur avec Blender 4.3 en arrière-plan. Adapter les noms des fichiers à l’export.
 
 ```sh
 blender -b --python-exit-code 1 -P tools/blender.py -- Silas.glb Silas.blend
 ```
 
-Le script vérifie les poids, les UV, les images intégrées et le déplacement de la peau entre deux images. La caméra est cadrée pour Silas. Adapter la hauteur pour les autres modèles. Les contrôles de l’éditeur restent dans le JSON. La géométrie exportée incorpore les réglages choisis.
+- **Visage.** Modifier les clés de forme du maillage Skin. Les pilotes de Blender synchronisent les cils et les sourcils. Si une courbe d’animation pilote déjà la valeur, modifier ou supprimer les clés correspondantes.
+- **Cinématique inverse.** Réactiver les superpositions de la vue 3D via le bouton des deux cercles en haut de la vue. En mode Pose, sélectionner un os lowerarm02 ou lowerleg02 et monter l’influence de la contrainte Forma IK. Déplacer ensuite la cible IK_wrist ou IK_foot du même côté en mode Objet. L’influence initiale est nulle pour préserver les mouvements importés.
+- **Veste.** Sur les tenues avec une clé Hem, le modificateur Jacket simulation est désactivé au départ. Pour essayer la simulation physique, mettre Hem en sourdine, activer le modificateur dans la vue et au rendu puis lire depuis l’image 1. Le groupe Jacket pins limite le mouvement à la région de l’ourlet. Vérifier les intersections avant de précalculer la simulation.
+- **Caméras.** Le fichier de douze secondes comporte trois repères à 24 images par seconde. La caméra passe du portrait au corps entier à l’image 96. La marche démarre à l’image 192.
 
-## Architecture et tests
+## Architecture et contrôle qualité
 
 - Rust et Bevy ECS composent les couches de déformation dans le module WASM. Le navigateur recalcule les positions articulaires et ajuste les accessoires.
 - Three.js gère la vue 3D et l’export glTF. Le moteur tente WebGPU avec repli WebGL 2. La validation locale a utilisé WebGL 2.
-- Avec le serveur de développement actif et Chromium installé dans `/usr/bin/chromium`, lancer `node tools/test.js` sous Linux pour vérifier le chargement, exporter Silas et capturer les cinq modèles dans `/tmp`. La variable URL permet de changer de serveur.
-- Les limites actuelles incluent des intersections possibles aux réglages extrêmes, des cheveux en cartes texturées et des vêtements liés au squelette. Il reste à développer la simulation physique, les contrôleurs IK, les expressions et les matériaux de peau avancés.
+- Les limites actuelles incluent des intersections possibles aux réglages extrêmes, les cheveux en cartes texturées, une correction locale des manches et une simulation limitée à la veste. Les volumes musculaires ne sont pas simulés physiquement. La peau naturelle reste une approximation temps réel.
+
+Avec le serveur de développement actif et Chromium dans `/usr/bin/chromium`, lancer les tests suivants sous Linux. Les scripts écrivent leurs résultats dans /tmp. La variable URL permet de changer de serveur.
+
+```sh
+node tools/test.js
+node tools/perform.js
+blender -b --python-exit-code 1 -P tools/blender.py -- /tmp/Showcase.glb /tmp/Showcase.blend
+blender -b /tmp/Showcase.blend --python-exit-code 1 -P tools/validate_scene.py
+blender -b --python-exit-code 1 -P tools/blender.py -- /tmp/Walk.glb /tmp/Walk.blend
+```
+
+Pour visualiser directement le GLB de démonstration, le script suivant le recharge avec GLTFLoader et génère 216 images. Le MP4 utilise la lumière du lecteur Three.js. Le fichier Blender dispose de son propre éclairage.
+
+```sh
+node tools/reel.js /tmp/Showcase.glb /tmp/frames
+ffmpeg -framerate 18 -i /tmp/frames/%03d.jpg -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart Quentamo.mp4
+```
 
 ### Recompiler le module de sculpture
 
@@ -57,3 +89,5 @@ La topologie, les cibles de déformation, le squelette et les poids proviennent 
 Pour régénérer les données avec Python, NumPy et Pillow, extraire le pack système et lancer `python tools/pack.py CHEMIN_MAKEHUMAN/makehuman/data CHEMIN_PACK` depuis la racine. Le second dossier contient notamment skins, eyes et clothes. Les miniatures sont des captures du studio.
 
 La police Inter, les icônes Lucide et les bibliothèques npm et Rust conservent leurs licences respectives.
+
+Après la génération du maillage, installer SciPy puis exécuter `python tools/detail.py CHEMIN_MAKEHUMAN/makehuman/data` pour reconstruire les déplacements du visage, l’occlusion et la texture de microrelief.

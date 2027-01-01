@@ -1,5 +1,7 @@
 """blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- input.glb output.blend"""
 import bpy,sys,os
+if not bpy.app.background:
+    raise RuntimeError("Run this converter in a fresh Blender background process with -b")
 source,dest=sys.argv[sys.argv.index('--')+1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.abspath(source),bone_heuristic='BLENDER',disable_bone_shape=True)
@@ -8,6 +10,10 @@ print('Bones', len(rig.data.bones))
 assert len(rig.data.bones)>=163
 for o in bpy.context.scene.objects:
     if o.type!='MESH': continue
+    if o.data.shape_keys:
+        name=o.active_material.name
+        if name in bpy.data.objects and bpy.data.objects[name].type=='EMPTY': bpy.data.objects[name].name=name+' channel'
+        o.name=name
     print(o.name,len(o.data.vertices),len(o.vertex_groups))
     assert o.find_armature()==rig and o.data.uv_layers
     assert all(abs(sum(g.weight for g in v.groups)-1)<.01 for v in o.data.vertices)
@@ -17,13 +23,112 @@ def points(frame):
     scene.frame_set(frame)
     ob=bpy.data.objects['Skin'].evaluated_get(bpy.context.evaluated_depsgraph_get())
     return [v.co.copy() for v in ob.data.vertices]
-a,b=points(0),points(24)
-motion=max((v-w).length for v,w in zip(a,b))
-print('Motion',motion)
-assert motion>.001
+keys=bpy.data.objects['Skin'].data.shape_keys
+assert keys and 'blinkLeft' in keys.key_blocks and 'smile' in keys.key_blocks
+print('Facial controls',len(keys.key_blocks)-1)
+if rig.animation_data and rig.animation_data.action:
+    scene.frame_set(34)
+    print('Blink',keys.key_blocks['blinkLeft'].value)
+    assert keys.key_blocks['blinkLeft'].value>.5
+    a,b=points(0),points(17)
+    motion=max((v-w).length for v,w in zip(a,b))
+    print('Motion',motion)
+    assert motion>.001
+    if 'Walk' in rig.animation_data.action.name:
+        from math import cos,pi
+        for sign,side in [(1,'L'),(-1,'R')]:
+            heights=[]
+            for frame in range(97):
+                scene.frame_set(frame)
+                if sign*cos(2*pi*frame/24)<0:
+                    foot=rig.pose.bones['foot.'+side]
+                    heights.append((rig.matrix_world @ foot.head).z)
+            error=max(heights)-min(heights)
+            print('Stance height drift',side,error)
+            assert error<.002
+
 scene.frame_start=0
-scene.frame_end=96
+showcase=bool(rig.animation_data and rig.animation_data.action and 'Showcase' in rig.animation_data.action.name)
+scene.frame_end=288 if showcase else 96
+if showcase:
+    for frame,label in [(0,'Idle'),(96,'Wave'),(192,'Walk')]:
+        scene.timeline_markers.new(label,frame=frame)
 scene.frame_set(0)
+# Keep attached facial details synchronized when editing shape keys in Blender.
+for name in ['Brows','Lashes']:
+    key_data=bpy.data.objects[name].data.shape_keys
+    if not key_data: continue
+    key_data.animation_data_clear()
+    for block in list(key_data.key_blocks)[1:]:
+        assert block.name in keys.key_blocks
+        driver=block.driver_add('value').driver
+        driver.type='AVERAGE'
+        var=driver.variables.new()
+        var.type='SINGLE_PROP'
+        var.targets[0].id_type='KEY'
+        var.targets[0].id=keys
+        var.targets[0].data_path=keys.key_blocks[block.name].path_from_id('value')
+scene.frame_set(34)
+lash=bpy.data.objects['Lashes'].data.shape_keys
+if lash and 'blinkLeft' in lash.key_blocks:
+    assert abs(lash.key_blocks['blinkLeft'].value-keys.key_blocks['blinkLeft'].value)<.001
+scene.frame_set(0)
+outfit=bpy.data.objects['Outfit']
+blocks=outfit.data.shape_keys.key_blocks
+if 'Hem' in blocks:
+    blocks['Hem'].slider_min=-1
+    # Use the authored hem region for a soft pin gradient. Keep the lightweight
+    # exported animation active unless the animator explicitly opts into cloth.
+    pin=outfit.vertex_groups.new(name='Jacket pins')
+    free=0
+    for v in outfit.data.vertices:
+        displacement=(blocks['Hem'].data[v.index].co-v.co).length
+        weight=max(0,min(1,1.3-displacement*50))
+        pin.add([v.index],weight,'REPLACE')
+        if weight<.5: free+=1
+    print('Free hem vertices',free)
+    cloth=outfit.modifiers.new('Jacket simulation (optional)','CLOTH')
+    cloth.show_viewport=cloth.show_render=False
+    cloth.settings.vertex_group_mass=pin.name
+    cloth.settings.quality=6
+    cloth.settings.mass=.24
+    cloth.settings.use_dynamic_mesh=True
+    cloth.settings.effector_weights.gravity=.25
+    cloth.point_cache.frame_start=1
+    cloth.point_cache.frame_end=scene.frame_end
+    cloth.collision_settings.use_self_collision=False
+    cloth.collision_settings.distance_min=.004
+
+# Keep the imported animation intact until an animator raises IK influence.
+controls=bpy.data.collections.new("IK targets")
+scene.collection.children.link(controls)
+for side in ('L','R'):
+    for limb,end in [('arm','wrist'),('leg','foot')]:
+        owner=rig.pose.bones['lower'+limb+'02.'+side]
+        effector=rig.pose.bones[end+'.'+side]
+        target=bpy.data.objects.new('IK_'+end+'.'+side,None)
+        controls.objects.link(target)
+        target.empty_display_type='CUBE'
+        target.empty_display_size=.055
+        target.show_in_front=True
+        target.location=rig.matrix_world @ effector.head
+        ik=owner.constraints.new('IK')
+        ik.name='Forma IK'
+        ik.influence=0
+        ik.chain_count=4
+        ik.use_stretch=False
+        ik.target=target
+        # Test the actual evaluated armature before saving it in FK mode.
+        before=effector.head.copy()
+        target.location.y-=.10
+        ik.influence=1
+        bpy.context.view_layer.update()
+        change=(effector.head-before).length
+        print(target.name,'IK displacement',change)
+        assert change>.005
+        ik.influence=0
+        target.location.y+=.10
+        bpy.context.view_layer.update()
 rig.show_in_front=False
 rig.data.display_type='STICK'
 bpy.ops.object.select_all(action='DESELECT')
@@ -39,7 +144,8 @@ for area in bpy.context.screen.areas:
         space.clip_start=.01
 # Keep the sample immediately renderable without external environment maps.
 from mathutils import Vector
-target = Vector((0,0,1.58))
+eye=rig.matrix_world @ rig.pose.bones['eye.L'].head
+target = Vector((0,0,eye.z-.075))
 def aim(o):
     o.rotation_euler=(target-o.location).to_track_quat('-Z','Y').to_euler()
 studio=bpy.data.collections.new("Portrait studio")
@@ -50,19 +156,37 @@ def place(data, location):
     obj.location=location
     aim(obj)
     return obj
-cam=place(bpy.data.cameras.new('Portrait'),(.47,-1.34,1.68))
+cam=place(bpy.data.cameras.new('Portrait'),(.47,-1.34,target.z+.10))
 cam.data.lens=80
 scene.camera=cam
 for name,pos,energy,color,size in [('Key',(-1,-1.3,2.4),65,(1,.84,.72),1.0),('Fill',(1.5,-1,1.9),36,(.6,.79,1),1.2),('Edge',(.6,1,2.2),95,(1,.85,.67),.65)]:
     light=bpy.data.lights.new(name,'AREA')
     light.energy,light.color,light.size=energy,color,size
     place(light,pos)
+wide=place(bpy.data.cameras.new('Full body'),(.65,-3.85,1.17))
+wide.rotation_euler=(Vector((0,0,eye.z*.55))-wide.location).to_track_quat('-Z','Y').to_euler()
+wide.data.lens=53
+if showcase:
+    scene.camera=wide
+    scene.timeline_markers['Idle'].camera=cam
+    scene.timeline_markers['Wave'].camera=wide
+    scene.timeline_markers['Walk'].camera=wide
+    scene.frame_set(0)
+if 'Hair' in bpy.data.objects:
+    hair=next(n for n in bpy.data.objects['Hair'].active_material.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+    hair.inputs['Anisotropic'].default_value=.5
+    hair.inputs['Specular IOR Level'].default_value=.23
 scene.world=bpy.data.worlds.new("Slate")
 scene.world.color=(.11,.13,.18)
 scene.render.engine='CYCLES'
 scene.cycles.use_denoising=False
-scene.cycles.samples=32
+scene.cycles.samples=48
 scene.render.resolution_x=scene.render.resolution_y=1000
+skin=bpy.data.objects['Skin'].active_material
+shader=next(n for n in skin.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+shader.inputs['Subsurface Weight'].default_value=.17
+shader.inputs['Subsurface Scale'].default_value=.002
+shader.inputs['Subsurface Radius'].default_value=(1,.44,.25)
 bpy.ops.file.pack_all()
 assert all(n.image.packed_file for mat in bpy.data.materials if mat.use_nodes for n in mat.node_tree.nodes if n.type=='TEX_IMAGE')
 

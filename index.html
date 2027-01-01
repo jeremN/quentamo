@@ -18,6 +18,9 @@
       </div>
       <span class="divider"></span><span class="sub">Character Studio</span>
       <div class="grow"></div>
+      <button id="explore" title="Compare six variations">
+        [LayoutGrid] <b>Variations</b>
+      </button>
       <button id="undo" title="Undo">[Undo2]</button
       ><button id="redo" title="Redo">[Redo2]</button
       ><span class="divider"></span
@@ -48,10 +51,20 @@
           <img alt="Pinned reference" /><span>Reference</span>
         </div>
         <div class="bottom">
-          <button id="pin">[Columns2] <b>Pin reference</b></button
-          ><span class="help"
-            >[Mouse] Drag to orbit &nbsp; · &nbsp; Scroll to zoom</span
-          ><button id="play">[Play] Idle</button>
+          <button id="pin">[Columns2] <b>Pin reference</b></button>
+          <div class="transport">
+            <button id="rest" title="Return to manual pose">[RotateCcw]</button
+            ><input
+              id="timeline"
+              aria-label="Animation time"
+              type="range"
+              min="0"
+              max="4"
+              step="0.01"
+              value="0"
+            /><span id="stamp">0.00 s</span>
+          </div>
+          <button id="play">[Play] Idle</button>
         </div>
       </section>
       <aside>
@@ -77,13 +90,40 @@
         choose File → Import → glTF 2.0.
       </p>
       <label
-        ><input id="anim" type="checkbox" checked /> Include 4-second idle with
-        current pose</label
+        ><input id="anim" type="checkbox" checked /> Include animation</label
       >
-      <p>Without animation, the rig opens in its rest pose.</p>
+      <label style="display: block; margin-top: 12px"
+        ><input id="reel" type="checkbox" /> All motions in one 12-second
+        sequence</label
+      >
+      <p>
+        The selected clip lasts 4 seconds. With animation off, the skeleton
+        opens in its rest pose. Facial shape keys remain editable.
+      </p>
       <div class="row">
         <button id="cancel">Cancel</button
         ><button class="primary" id="download">[Download] Download GLB</button>
+      </div>
+    </dialog>
+    <dialog id="gallery">
+      <div class="row">
+        <h2>Variations</h2>
+        <button id="exitGallery">Close</button>
+      </div>
+      <p>
+        Choose a portrait to apply it. Undo returns to the previous version.
+      </p>
+      <div id="variants"></div>
+      <div class="row">
+        <label
+          >Seed
+          <input
+            type="number"
+            min="1"
+            max="9999999"
+            value="214"
+            id="seed" /></label
+        ><button id="make" class="primary">Generate</button>
       </div>
     </dialog>
     <script type="module" src="./main.js"></script>

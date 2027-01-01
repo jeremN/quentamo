@@ -74,7 +74,7 @@ def part(key,folder=None):
         ref=np.array(refs)
         w=sum(weights[ref[:,j].astype(int)]*ref[:,j+3,None] for j in range(3))
         if folder in ['hair','eyebrows','eyelashes']:texture=tex(key,next(d.glob('*diffuse.png') if folder=='hair' else d.glob('*.png')),True,1024)
-        if folder=='clothes':texture=tex(key,next(d.glob('*diffuse.png')))
+        if folder in ['clothes','tongue']:texture=tex(key,next(d.glob('*diffuse.png')))
         if folder=='teeth':texture=tex(key,d/'teeth.png')
     else:
         uvs,fs,w=uv,faces,weights
@@ -92,7 +92,7 @@ def part(key,folder=None):
     parts[key]=dict(tex=texture,src=src.tolist(),uv=[x for i,j in links for x in uvs[j]],idx=[ids[x] for x in fs],bi=bi.flatten().tolist(),bw=bw.astype(float).round(5).flatten().tolist(),ref=refs,scale=sc,hide=deleted)
     print(key,len(src),len(deleted))
 part('skin')
-for folder,keys in [('eyes',['high-poly']),('eyelashes',['eyelashes01']),('eyebrows',['eyebrow001','eyebrow005']),('teeth',['teeth_base']),('hair',['short02','short04','bob01','ponytail01','afro01','braid01']),('clothes',['male_casualsuit05','male_elegantsuit01','male_casualsuit01','male_casualsuit06','shoes01'])]:
+for folder,keys in [('tongue',['tongue01']),('eyes',['high-poly']),('eyelashes',['eyelashes01']),('eyebrows',['eyebrow001','eyebrow005']),('teeth',['teeth_base']),('hair',['short02','short04','bob01','ponytail01','afro01','braid01']),('clothes',['male_casualsuit05','male_elegantsuit01','male_casualsuit01','male_casualsuit06','shoes01'])]:
     for k in keys:part(k,folder)
 with gzip.open(out/'mesh.gz','wt') as f:json.dump(dict(parts=parts,bones=bones,layers=list(layers),count=len(base)),f,separators=(',',':'))
 for k in ['brown','green','deepblue','grey']:tex(k,assets/('eyes/materials/'+k+'_eye.png'),True,512)

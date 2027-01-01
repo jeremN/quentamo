@@ -1,3 +1,4 @@
+import { faceLayers, attachFace, garment, performer } from "./performance.js";
 import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 const V = T.Vector3,
@@ -25,10 +26,11 @@ function load(file) {
   return cache.get(file);
 }
 export async function initialize() {
-  const [db, bytes, mod] = await Promise.all([
+  const [db, bytes, mod, detail] = await Promise.all([
     unzip("mesh").then((r) => r.json()),
     unzip("shapes").then((r) => r.arrayBuffer()),
     WebAssembly.instantiateStreaming(fetch("./atelier.wasm")),
+    unzip("face").then((r) => r.json()),
   ]);
   const wasm = mod.instance.exports,
     n = db.count * 3;
@@ -104,7 +106,8 @@ export async function initialize() {
       ["Eyes", "high-poly", p.iris + ".png"],
       ["Brows", p.brows, null, p.hairTint],
       ["Lashes", "eyelashes01"],
-      ["Teeth", "teeth_base"],
+      ["Teeth", "teeth_base", null, "#ded2c9"],
+      ["Tongue", "tongue01", null, "#b98585"],
       ["Outfit", p.outfit, null, p.fabric],
       ["Boots", "shoes01"],
     ];
@@ -114,12 +117,15 @@ export async function initialize() {
     );
     const normals = await Promise.all(
       items.map(([label, id]) =>
-        ["Boots", "Outfit"].includes(label) && id !== "male_elegantsuit01"
-          ? load(id + "_normal.jpg")
-          : null,
+        label === "Skin"
+          ? load("skin_normal.jpg")
+          : ["Boots", "Outfit"].includes(label) && id !== "male_elegantsuit01"
+            ? load(id + "_normal.jpg")
+            : null,
       ),
     );
     const pos = sculpt(p);
+    const layers = faceLayers(detail.faces, p, db.count);
     const center = (ids) =>
       ids
         .reduce((v, i) => v.add(new V().fromArray(pos, i * 3)), new V())
@@ -211,81 +217,91 @@ export async function initialize() {
           i * 3,
         ),
       );
+      if (["Skin", "Lashes", "Brows"].includes(label))
+        attachFace(g, db.parts[id], layers, label);
+      if (label === "Outfit")
+        garment(
+          g,
+          rig,
+          id === "male_casualsuit05" || id === "male_elegantsuit01",
+        );
+      if (label === "Skin") {
+        const colors = new Float32Array(src.length * 3);
+        const amount = p.style / 100;
+        const eye = rig["eye.L"].origin;
+        const n = new V();
+        for (let i = 0; i < src.length; i++) {
+          const occlusion = detail.ao[i] ** (1.25 + amount);
+          const x = Math.abs(vertices[3 * i]),
+            y = vertices[3 * i + 1],
+            z = vertices[3 * i + 2];
+          const cheek = Math.exp(
+            -(
+              ((x - eye.x - 0.017) / 0.033) ** 2 +
+              ((y - eye.y + 0.034) / 0.024) ** 2 +
+              ((z - eye.z + 0.002) / 0.052) ** 2
+            ),
+          );
+          const warmth = cheek * p.flush * 0.01;
+          const shadow =
+            amount * amount * Math.min(1, Math.max(0, 0.35 - normal.getY(i)));
+          colors.set(
+            [
+              occlusion ** 0.76 * (1 + 0.12 * warmth - 0.19 * shadow),
+              occlusion * (1 - 0.28 * warmth - 0.21 * shadow),
+              occlusion ** 1.06 * (1 - 0.2 * warmth + 0.06 * shadow),
+            ],
+            3 * i,
+          );
+          // Blend toward planar normals in the illustrated end of the range.
+          if (amount > 0.25) {
+            n.fromBufferAttribute(normal, i);
+            const plane = n.clone().multiplyScalar(5).round().normalize();
+            n.lerp(plane, (amount - 0.25) * 1.17)
+              .normalize()
+              .toArray(normal.array, i * 3);
+          }
+        }
+        g.setAttribute("color", new T.BufferAttribute(colors, 3));
+      }
       const mask = ["Brows", "Hair", "Lashes"].includes(label);
       const mat = new T.MeshStandardMaterial({
         name: label,
+        vertexColors: label === "Skin",
         map: maps[index],
         normalMap: normals[index],
-        normalScale: new T.Vector2(0.7, 0.7),
+        normalScale: new T.Vector2(1, 1).multiplyScalar(
+          label === "Skin" ? p.pores * 0.002 * (1 - p.style * 0.009) : 0.7,
+        ),
         color: tint || "#ffffff",
-        roughness: label === "Eyes" ? 0.18 : label === "Skin" ? 0.62 : 0.83,
+        roughness:
+          label === "Eyes"
+            ? 0.15
+            : label === "Skin"
+              ? 0.79 - p.gloss * 0.0048
+              : label === "Hair"
+                ? 0.57
+                : 0.83,
         side: id === "skin" ? T.FrontSide : T.DoubleSide,
-        alphaTest: label === "Eyes" ? 0.5 : mask ? 0.31 : 0,
+        alphaTest: label === "Eyes" ? 0.5 : mask ? 0.21 : 0,
         alphaToCoverage: mask,
       });
       const mesh = new T.SkinnedMesh(g, mat);
       mesh.name = label;
+      mesh.castShadow = ![
+        "Brows",
+        "Eyes",
+        "Lashes",
+        "Tongue",
+        "Teeth",
+      ].includes(label);
+      mesh.receiveShadow = !["Hair", "Brows", "Lashes"].includes(label);
       mesh.normalizeSkinWeights();
       mesh.bind(skeleton, new T.Matrix4());
       mesh.frustumCulled = false;
       group.add(mesh);
     });
-    function pose(settings, time = 0) {
-      const motion = Math.sin((time * Math.PI) / 2);
-      function rotate(name, x, y, z) {
-        const { bone, rest, parent } = rig[name],
-          up = rig[parent].rot;
-        bone.quaternion
-          .copy(up)
-          .invert()
-          .multiply(new Q().setFromEuler(new T.Euler(x, y, z)))
-          .multiply(up)
-          .multiply(rest);
-      }
-      rotate(
-        "neck03",
-        settings.nod * 0.01,
-        settings.turn * 0.012 + motion * 0.115,
-        settings.tilt * 0.01,
-      );
-      rotate("spine02", motion * 0.024, settings.twist * 0.009, 0);
-      for (const s of [-1, 1]) {
-        const suffix = s === 1 ? ".L" : ".R";
-        rotate("upperarm01" + suffix, 0, 0, -s * settings.arms * 0.01);
-        rotate("lowerarm01" + suffix, -settings.bend * 0.014, 0, 0);
-      }
-      group.updateMatrixWorld(true);
-    }
-    function clip() {
-      const times = Array.from({ length: 33 }, (_, i) => i / 8);
-      const keys = [
-        "neck03",
-        "spine02",
-        "upperarm01.L",
-        "upperarm01.R",
-        "lowerarm01.L",
-        "lowerarm01.R",
-      ];
-      const values = keys.map(() => []);
-      for (const t of times) {
-        pose(p, t);
-        keys.forEach((k, i) =>
-          values[i].push(...rig[k].bone.quaternion.toArray()),
-        );
-      }
-      return new T.AnimationClip(
-        "Idle",
-        4,
-        keys.map(
-          (k, i) =>
-            new T.QuaternionKeyframeTrack(
-              rig[k].bone.uuid + ".quaternion",
-              times,
-              values[i],
-            ),
-        ),
-      );
-    }
+    const { pose, clip, reset } = performer(group, rig, p);
     return {
       group,
       pose,
@@ -300,10 +316,9 @@ export async function initialize() {
             x.material.dispose();
           });
       },
-      async exportGLB(animated) {
-        const animations = animated ? [clip()] : [];
-        for (const { bone, rest } of Object.values(rig))
-          bone.quaternion.copy(rest);
+      async exportGLB(animated, reel = false) {
+        const animations = animated ? [clip(reel)] : [];
+        reset();
         group.updateMatrixWorld(true);
         return new GLTFExporter().parseAsync(group, {
           binary: true,
