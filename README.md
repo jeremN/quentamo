@@ -10,7 +10,7 @@ Même personnage Silas à 64 % de stylisation, même caméra, même éclairage, 
 
 | Avant, version 199abe3 | Avec les améliorations |
 | --- | --- |
-| ![Silas avant](docs/before.png) | ![Silas après](docs/after.png) |
+| ![Silas avant](public/before.png) | ![Silas après](public/after.png) |
 
 ## Lancement
 
@@ -42,7 +42,9 @@ Le réglage de taille applique les déformations des membres puis répartit la m
 
 **Look → Hair** conserve la coiffure de base et ajoute des mèches effilées. Les guides suivent les directions de la texture et se rattachent aux triangles du modèle. Régler la densité à zéro pour un modèle léger. Le GLB embarque les rubans pondérés. Le convertisseur Blender garde ces rubans masqués et crée sept courbes de rendu par guide dans Groom. Les courbes sont attachées à la tête. Pour les cheveux longs, les pointes peuvent traverser les épaules dans certaines poses.
 
-**Look → Complexion** contrôle la brillance, le relief des pores et la coloration des joues. Les cartes de normales et de rugosité font 2048 × 2048 pixels. La cornée transparente a une géométrie distincte de l’iris. Dans Blender, le convertisseur ajoute le matériau de cornée, la diffusion sous la surface et deux niveaux de subdivision au rendu. La vue de travail conserve la résolution du maillage de base.
+**Look → Complexion** contrôle la brillance, le relief des pores, la coloration des joues, les taches de rousseur et l’ombre de barbe. Les cartes de normales et de rugosité font 2048 × 2048 pixels. La cornée transparente a une géométrie distincte de l’iris. Dans Blender, le convertisseur ajoute le matériau de cornée, la diffusion sous la surface et deux niveaux de subdivision au rendu. La vue de travail conserve la résolution du maillage de base.
+
+Télécharger [le profil naturel](public/natural.json) puis le charger avec le bouton dossier. Voici [le rendu de ce profil à 0 % de stylisation](public/natural.png). Les taches de rousseur et l’ombre de barbe font partie de la texture de couleur exportée. Pour régénérer les deux masques, lancer `python tools/complexion.py` avec NumPy, Pillow et SciPy après avoir préparé les maillages. Le [comparateur interactif](public/compare.html) est disponible à l’adresse `/compare.html` du studio.
 
 **Pose → Muscle tension** règle l’effort volontaire. **Muscle response** règle l’amplitude des déformations. Le calcul à 120 Hz dans Rust modélise le délai de contraction et de relâchement, le raccourcissement et la variation du rayon à volume cylindrique constant. Chaque côté possède six zones, biceps, triceps, avant-bras, quadriceps, ischio-jambiers et mollet. Le système est une approximation par clés de forme localisées. Il ne résout pas la mécanique interne des fibres et des tendons.
 

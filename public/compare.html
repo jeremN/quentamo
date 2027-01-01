@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quentamo · Comparaison du portrait</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15161d;color:#f9f8ff;font:15px/1.5 system-ui,sans-serif}
+main{width:min(94vw,740px);margin:auto;padding:24px 0}
+header{display:flex;align-items:center;justify-content:space-between}
+a{color:#c3b2ff;text-underline-offset:4px}
+h1{font-size:clamp(20px,4vw,27px);font-weight:550;margin:0}
+p{color:#b6b8c5;margin:12px 0}
+section{position:relative;overflow:hidden;border-radius:16px;--split:50%;width:min(100%,72vh);margin:auto}
+img{display:block;width:100%}
+img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+label{position:absolute;top:15px;left:15px;background:#1a182cb8;padding:5px 12px;border-radius:8px;font-size:13px}
+label+label{left:auto;right:15px}
+i{position:absolute;top:0;bottom:0;left:var(--split);background:white;width:2px;box-shadow:0 0 4px #1115}
+i:after{content:"↔";position:absolute;top:50%;transform:translate(-50%,-50%);background:#eee9ff;color:#171820;padding:5px 8px;border-radius:50%;font:21px system-ui}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+section:focus-within{outline:2px solid #c3b2ff}
+footer{display:flex;gap:14px;flex-wrap:wrap}
+</style>
+<main>
+<header><h1>Quentamo · Silas</h1><a href="./">Ouvrir le studio</a></header>
+<p>Déplacez le curseur pour comparer les cheveux, le grain de peau et les yeux.</p>
+<section><img src="before.png" alt="Portrait de référence"><img src="after.png" alt="Portrait après les modifications">
+<label>Avant</label><label>Après</label><i></i>
+<input type="range" min="0" max="100" value="50" aria-label="Part du portrait avant modification" oninput="this.parentNode.style.setProperty('--split',this.value+'%')">
+</section>
+<p>Même personnage à 64 % de stylisation, même éclairage et même focale. Rendus Blender Cycles de 640 × 640 pixels à 32 échantillons, sans débruitage.</p>
+<footer><a href="before.png">Avant en PNG</a><a href="after.png">Après en PNG</a><a href="natural.png">Portrait à 0 %</a><a href="natural.json" download>Télécharger le profil naturel</a></footer>
+</main></html>
