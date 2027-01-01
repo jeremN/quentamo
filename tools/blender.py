@@ -346,6 +346,43 @@ shader=next(n for n in skin.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
 shader.inputs['Subsurface Weight'].default_value=.28
 shader.inputs['Subsurface Scale'].default_value=.00135
 shader.inputs['Subsurface Radius'].default_value=(1,.44,.25)
+def regional_skin(material, principled):
+    # The glTF importer preserves custom VEC3 data on the mesh. Keep
+    # the uniform setup above for older exports without this attribute.
+    if "_DERMIS" not in bpy.data.objects["Skin"].data.attributes:
+        return
+    tree = material.node_tree
+    def node(kind, label, x, y):
+        n = tree.nodes.new("ShaderNode"+kind)
+        n.name = n.label = label
+        n.location = (x, y)
+        return n
+
+    link = tree.links.new
+    field = node("Attribute", "Dermis", -1680, 650)
+    field.attribute_name = "_DERMIS"
+    parts = node("SeparateXYZ", "Tissue profile", -1420, 650)
+    link(field.outputs["Vector"], parts.inputs[0])
+    # Reddening (Z) is already in COLOR_0. Let Cycles trace scattering
+    # through the ear with a longer mean free path at thin vertices.
+    weight = node("Math", "Regional diffusion", -1140, 750)
+    weight.operation = 'MULTIPLY_ADD'
+    weight.use_clamp = True
+    weight.inputs[1].default_value = 1.65
+    link(parts.outputs[1],weight.inputs[0])
+    link(parts.outputs[0],weight.inputs[2])
+    link(weight.outputs[0],principled.inputs["Subsurface Weight"])
+    radius = node("Math", "Ear scattering distance", -1140, 510)
+    radius.operation = 'MULTIPLY_ADD'
+    radius.inputs[1].default_value = .018
+    radius.inputs[2].default_value = .00135
+    link(parts.outputs[1],radius.inputs[0])
+    link(radius.outputs[0],principled.inputs["Subsurface Scale"])
+    principled.subsurface_method = 'RANDOM_WALK'
+    print("Regional subsurface scattering",field.attribute_name)
+
+regional_skin(skin, shader)
+
 def expression_material(material, principled, shape_keys):
     """Reuse the glTF animation channels for the Cycles wrinkle field."""
     tree = material.node_tree

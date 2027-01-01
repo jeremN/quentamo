@@ -188,3 +188,16 @@ EXPORT=1 node tools/expression-preview.js Expression
 blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- /tmp/Expression.glb /tmp/Expression.blend
 blender -b /tmp/Expression.blend -t 4 --python-exit-code 1 -P tools/validate_expression.py -P tools/validate_scene.py
 ```
+
+### Peau et contre-jour
+
+Ouvrir `?preset=backlight`, puis **Look → Complexion**. **Skin diffusion** adoucit les transitions de lumière, **Ear transmission** règle le contre-jour des oreilles et **Blood tint** module les teintes des lèvres, des paupières, du nez, des joues et des oreilles. L’icône du soleil change l’éclairage. Les anciens personnages JSON prennent les valeurs par défaut de ces trois réglages.
+
+Le maillage de référence sert à repérer les zones. Sur chaque oreille sculptée, des rayons partent des sommets vers la face opposée pour estimer l’épaisseur locale. Le studio utilise une approximation directionnelle en temps réel. Le GLB embarque la teinte dans les couleurs des sommets et les trois champs dans l’attribut personnalisé `_DERMIS`. Un lecteur glTF standard peut ignorer cet attribut. Le convertisseur Blender module le poids et la distance de diffusion du Principled BSDF en mode Random Walk. Les anciens GLB conservent leur réglage uniforme.
+
+Pour vérifier les cinq personnages, lancer `node tools/dermis.js`. Avec Vite sur le port 5173, `EXPORT=1 node tools/skin-preview.js Skin` capture les réglages désactivés, activés et sous lumière froide, puis exporte le personnage animé. Convertir et vérifier avec les commandes suivantes.
+
+```sh
+blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- /tmp/Skin.glb /tmp/Skin.blend
+blender -b /tmp/Skin.blend -t 4 --python-exit-code 1 -P tools/validate_skin.py -P tools/validate_scene.py
+```
