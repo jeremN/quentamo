@@ -44,11 +44,3 @@ cavity=np.maximum(0,projection-.045)*np.exp(-d[:,1:]*6)
 ao=np.ones(len(v))
 ao[ids]=np.clip(1-2.8*cavity.mean(1),.38,1)
 with gzip.open(out/'face.gz','wt') as f:json.dump(dict(faces=faces,ao=ao[src].round(3).tolist()),f,separators=(',',':'))
-# Repeatable band-limited microrelief for the existing skin UV layout.
-rng=np.random.default_rng(42)
-z=rng.standard_normal((1024,1024))
-z=gaussian_filter(z,.55,mode='wrap')+gaussian_filter(z,2,mode='wrap')*1.6
-dy,dx=np.gradient(z)
-normal=np.stack((-dx,dy,np.ones_like(z)),axis=2)
-normal/=np.linalg.norm(normal,axis=2,keepdims=True)
-Image.fromarray(((normal+1)*127.5).astype('uint8')).save(out/'skin_normal.jpg',quality=94,subsampling=0)

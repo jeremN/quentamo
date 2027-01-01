@@ -1,3 +1,4 @@
+import { eyeFaces, cornea } from "./surface.js";
 import { groom } from "./groom.js";
 import { muscleShapes } from "./muscle.js";
 import { registerAnatomy, anatomyGains } from "./anatomy.js";
@@ -19,9 +20,10 @@ function load(file) {
     cache.set(
       file,
       loader.loadAsync("./" + file).then((t) => {
-        t.colorSpace = file.endsWith("_normal.jpg")
-          ? T.NoColorSpace
-          : T.SRGBColorSpace;
+        t.colorSpace =
+          file.endsWith("_normal.jpg") || file.endsWith("_rough.jpg")
+            ? T.NoColorSpace
+            : T.SRGBColorSpace;
         t.name = file;
         t.anisotropy = 4;
         return t;
@@ -122,6 +124,7 @@ export async function initialize() {
     const items = [
       ["Skin", "skin", "skin" + p.skin + ".jpg", p.tone],
       ["Eyes", "high-poly", p.iris + ".png"],
+      ["Cornea", "high-poly", p.iris + ".png"],
       ["Brows", p.brows, null, p.hairTint],
       ["Lashes", "eyelashes01"],
       ["Teeth", "teeth_base", null, "#ded2c9"],
@@ -142,6 +145,7 @@ export async function initialize() {
             : null,
       ),
     );
+    const roughness = await load("skin_rough.jpg");
     let guides;
     if (p.hair !== "none" && p.fibres > 0) {
       if (!atlas.has(p.hair))
@@ -209,7 +213,8 @@ export async function initialize() {
               r[6 + j] * stretch[j]
             : pos[v * 3 + j];
       });
-      let tris = idx;
+      let tris =
+        id === "high-poly" ? eyeFaces(db.parts[id], label === "Cornea") : idx;
       if (id === "skin") {
         tris = [];
         for (let i = 0; i < idx.length; i += 3)
@@ -296,37 +301,46 @@ export async function initialize() {
         g.setAttribute("color", new T.BufferAttribute(colors, 3));
       }
       const mask = ["Brows", "Hair", "Lashes"].includes(label);
-      const mat = new T.MeshStandardMaterial({
-        name: label,
-        vertexColors: label === "Skin",
-        map: maps[index],
-        normalMap: normals[index],
-        normalScale: new T.Vector2(1, 1).multiplyScalar(
-          label === "Skin" ? p.pores * 0.002 * (1 - p.style * 0.009) : 0.7,
-        ),
-        color: tint || "#ffffff",
-        roughness:
-          label === "Eyes"
-            ? 0.15
-            : label === "Skin"
-              ? 0.79 - p.gloss * 0.0048
-              : label === "Hair"
-                ? 0.57
-                : 0.83,
-        side: id === "skin" ? T.FrontSide : T.DoubleSide,
-        alphaTest: label === "Eyes" ? 0.5 : mask ? 0.21 : 0,
-        alphaToCoverage: mask,
-      });
+      const mat =
+        label === "Cornea"
+          ? cornea()
+          : new T.MeshStandardMaterial({
+              name: label,
+              vertexColors: label === "Skin",
+              roughnessMap: label === "Skin" ? roughness : null,
+              map: maps[index],
+              normalMap: normals[index],
+              normalScale: new T.Vector2(1, 1).multiplyScalar(
+                label === "Skin"
+                  ? p.pores * 0.009 * (1 - p.style * 0.008)
+                  : 0.7,
+              ),
+              color: tint || "#ffffff",
+              roughness:
+                label === "Eyes"
+                  ? 0.39
+                  : label === "Skin"
+                    ? 0.78 - p.gloss * 0.0046
+                    : label === "Hair"
+                      ? 0.74
+                      : 0.83,
+              side: id === "skin" ? T.FrontSide : T.DoubleSide,
+              alphaTest: label === "Eyes" ? 0.5 : mask ? 0.21 : 0,
+              alphaToCoverage: mask,
+            });
       const mesh = new T.SkinnedMesh(g, mat);
       mesh.name = label;
       mesh.castShadow = ![
         "Brows",
         "Eyes",
+        "Cornea",
         "Lashes",
         "Tongue",
         "Teeth",
       ].includes(label);
-      mesh.receiveShadow = !["Hair", "Brows", "Lashes"].includes(label);
+      mesh.receiveShadow = !["Hair", "Brows", "Lashes", "Cornea"].includes(
+        label,
+      );
       mesh.normalizeSkinWeights();
       mesh.bind(skeleton, new T.Matrix4());
       mesh.frustumCulled = false;

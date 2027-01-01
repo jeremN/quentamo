@@ -36,3 +36,9 @@ for (const hair of [
   }
   body.dispose();
 }
+const subject = await build(base);
+const triangles = (name) =>
+  subject.group.getObjectByName(name).geometry.index.count / 3;
+console.log("Eye layers", triangles("Eyes"), triangles("Cornea"));
+assert.equal(triangles("Eyes"), 1060);
+assert.equal(triangles("Cornea"), 980);
