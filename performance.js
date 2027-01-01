@@ -1,3 +1,4 @@
+import { shoulderSolver } from "./shoulder.js";
 import { handSolver } from "./hands.js";
 import { jawAngle } from "./mouth.js";
 import { contactSolver, tailSolver } from "./dynamics.js";
@@ -37,6 +38,8 @@ export const defaults = {
   grip: 0,
   spread: 0,
   thumb: 0,
+  shoulderLift: 85,
+  knuckles: 80,
   motion: "Idle",
   secondary: 70,
   effort: 12,
@@ -214,6 +217,10 @@ function blinkPulse(dt) {
 }
 export function performer(group, rig, p, wasm, curves) {
   const legs = { L: legSolver(rig, ".L"), R: legSolver(rig, ".R") };
+  const shoulders = {
+    L: shoulderSolver(rig, "L"),
+    R: shoulderSolver(rig, "R"),
+  };
   const hands = { L: handSolver(rig, "L"), R: handSolver(rig, "R") };
   const solve = muscleSolver(wasm, legs, rig, curves);
   const tail = tailSolver();
@@ -354,12 +361,21 @@ export function performer(group, rig, p, wasm, curves) {
       );
       const arm = settings.arms * 0.01 + (walk ? 0.125 : 0);
 
-      rotate(
-        "upperarm01" + suffix,
+      const raised = shoulders[side](
         swing * 0.35 - 0.34 * greeting,
-        0,
         -s * arm - greeting * 1.35,
+        settings.shoulderLift,
+        rotate,
       );
+      values["Deltoid" + side] =
+        settings.response *
+        Math.min(
+          1,
+          raised * 0.78 +
+            settings.effort * 0.003 +
+            values["Biceps" + side] * 0.0018,
+        );
+      values["Knuckles" + side] = settings.knuckles * grip * 0.01;
       rotate(
         "lowerarm01" + suffix,
         curling ? flex : -flex,

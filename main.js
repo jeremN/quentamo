@@ -222,6 +222,11 @@ const panels = {
       ["twist", "Twist", -60, 60],
       ["arms", "Lower arms", -55, 48],
       ["bend", "Elbow bend", 0, 100],
+      ["shoulderLift", "Clavicle lift", 0, 100],
+    ],
+    [
+      "Hands",
+      ["knuckles", "Knuckle relief", 0, 100],
       ["grip", "Finger curl", 0, 100],
       ["spread", "Finger spread", -50, 100],
       ["thumb", "Thumb opposition", -100, 100],

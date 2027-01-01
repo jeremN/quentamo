@@ -1,3 +1,5 @@
+import { handShapes } from "./hands.js";
+import { deltoidShapes } from "./shoulder.js";
 import { jointShapes } from "./joints.js";
 import { follicles, growBeard } from "./beard.js";
 import { tissueRegions, tissueProfile } from "./dermis.js";
@@ -285,6 +287,8 @@ export async function initialize() {
         attachFace(g, db.parts[id], layers, label);
       if (label === "Skin" || label === "Outfit") {
         muscleShapes(g, rig, skeleton, p, label === "Outfit");
+        if (label === "Skin") handShapes(g, rig);
+        deltoidShapes(g, rig, skeleton, label === "Outfit");
         jointShapes(
           g,
           rig,

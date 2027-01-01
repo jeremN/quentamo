@@ -1,4 +1,4 @@
-import { Vector3, Quaternion, MathUtils } from "three";
+import { BufferAttribute, Vector3, Quaternion, MathUtils } from "three";
 
 // Build the hand frame from each sculpt. The normal points into the palm
 // and the transverse direction points towards the index on both hands.
@@ -87,4 +87,50 @@ export function handSolver(rig, side) {
       rotate(name, swing);
     }
   };
+}
+
+// Broad knuckle pads and extensor ridges converge towards the wrist.
+// Evaluate in palm space to preserve placement across hand proportions.
+export function handShapes(g, rig) {
+  const { position, normal } = g.attributes;
+  for (const side of ["L", "R"]) {
+    const { origin, forward, inward, across, length, base } = palmFrame(
+      rig,
+      side,
+    );
+    const rays = [2, 3, 4, 5].map((i) => {
+      const v = base(i).clone().sub(origin).divideScalar(length);
+      return [v.dot(forward), v.dot(across)];
+    });
+    const point = new Vector3(),
+      dir = new Vector3(),
+      shape = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).sub(origin).divideScalar(length);
+      if (point.lengthSq() > 1.65) continue;
+      const t = point.dot(forward),
+        x = point.dot(across);
+      const dorsal = MathUtils.smoothstep(
+        -dir.fromBufferAttribute(normal, i).dot(inward),
+        0.18,
+        0.88,
+      );
+      if (t < 0.04 || !dorsal || point.dot(inward) > 0.06) continue;
+      let height = 0;
+      for (const [end, offset] of rays) {
+        const u = t / end;
+        const dx = x - offset * (0.38 + 0.62 * u);
+        const ridge =
+          Math.exp(-((dx / 0.048) ** 2)) *
+          MathUtils.smoothstep(u, 0.04, 0.45) *
+          (1 - MathUtils.smoothstep(u, 0.79, 1));
+        const pad = Math.exp(-((dx / 0.092) ** 2) - ((t - end) / 0.14) ** 2);
+        height = Math.max(height, 0.009 * ridge + 0.022 * pad);
+      }
+      dir.multiplyScalar(length * dorsal * height).toArray(shape, i * 3);
+    }
+    const attr = new BufferAttribute(shape, 3);
+    attr.name = "Knuckles" + side;
+    g.morphAttributes.position.push(attr);
+  }
 }

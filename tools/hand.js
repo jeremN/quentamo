@@ -79,6 +79,45 @@ for (const [i, preset] of presets.entries()) {
     const narrow = span();
     m.pose({ ...p, spread: 100 });
     assert(span() > narrow);
+    const skin = m.group.getObjectByName("Skin"),
+      outfit = m.group.getObjectByName("Outfit");
+    const weight = (mesh, key) =>
+      mesh.morphTargetInfluences[mesh.morphTargetDictionary[key + side]];
+    const position = (name) =>
+      m.rig[name + "." + side].bone.getWorldPosition(new V());
+    const lifted = (shoulderLift) => {
+      m.pose({ ...p, grip: 100, arms: -55, shoulderLift });
+      const start = position("upperarm01");
+      return {
+        start,
+        direction: position("lowerarm01").sub(start).normalize(),
+      };
+    };
+    const locked = lifted(0),
+      free = lifted(100);
+    assert(free.start.y > locked.start.y + 0.004);
+    assert(free.direction.distanceTo(locked.direction) < 1e-6);
+    assert(weight(skin, "Knuckles") > 0.7);
+    assert(weight(skin, "Deltoid") > 0.2);
+    assert.equal(weight(skin, "Deltoid"), weight(outfit, "Deltoid"));
+    for (const [mesh, key] of [
+      [skin, "Knuckles"],
+      [skin, "Deltoid"],
+      [outfit, "Deltoid"],
+    ]) {
+      const target =
+        mesh.geometry.morphAttributes.position[
+          mesh.morphTargetDictionary[key + side]
+        ];
+      assert(
+        target.array.every(Number.isFinite) &&
+          target.array.some((x) => Math.abs(x) > 0.0005),
+        p.name + key + side + mesh.name,
+      );
+    }
+    m.pose({ ...p, grip: 100, knuckles: 0, response: 0 });
+    assert.equal(weight(skin, "Knuckles"), 0);
+    assert.equal(weight(skin, "Deltoid"), 0);
   }
   m.dispose();
 }
