@@ -1,3 +1,10 @@
+import { base, presets } from "./presets.js";
+import {
+  neutral,
+  bodyAnatomy,
+  facialAnatomy,
+  measurements,
+} from "./anatomy.js";
 import { defaults, expressionRows } from "./performance.js";
 import "@fontsource-variable/inter";
 import * as T from "three";
@@ -59,108 +66,6 @@ function drawIcons() {
 for (const el of document.querySelectorAll("button,.help"))
   el.innerHTML = el.innerHTML.replace(/\[(\w+)\]/g, '<i data-lucide="$1"></i>');
 drawIcons();
-const base = {
-  ...defaults,
-  name: "Silas",
-  frame: 100,
-  age: 28,
-  style: 64,
-  form: 4,
-  muscle: 40,
-  mass: 0,
-  jaw: 20,
-  chin: 0,
-  nose: 0,
-  bridge: 12,
-  mouth: 0,
-  lips: 0,
-  eyes: 5,
-  cheek: 14,
-  full: 0,
-  width: 0,
-  length: 0,
-  square: 26,
-  brow: -20,
-  shoulder: 15,
-  height: 182,
-  skin: 1,
-  hair: "short04",
-  brows: "eyebrow001",
-  hairTint: "#ecd3be",
-  iris: "green",
-  tone: "#ffe6d4",
-  outfit: "male_casualsuit05",
-  fabric: "#ffffff",
-  nod: 5,
-  turn: 0,
-  tilt: 0,
-  arms: 24,
-  bend: 8,
-  twist: 0,
-};
-const presets = [
-  base,
-  {
-    ...base,
-    name: "Mira",
-    frame: 0,
-    age: 10,
-    style: 44,
-    form: -36,
-    skin: 0,
-    height: 169,
-    hair: "bob01",
-    brows: "eyebrow005",
-    iris: "deepblue",
-    outfit: "male_casualsuit01",
-    jaw: -23,
-    square: -25,
-    lips: 25,
-    muscle: 5,
-  },
-  {
-    ...base,
-    name: "Idris",
-    skin: 3,
-    form: 87,
-    hair: "afro01",
-    style: 12,
-    hairTint: "#958379",
-    tone: "#ffffff",
-    age: 15,
-    iris: "brown",
-    outfit: "male_elegantsuit01",
-    height: 188,
-  },
-  {
-    ...base,
-    name: "Ren",
-    skin: 4,
-    form: -84,
-    hair: "ponytail01",
-    frame: 0,
-    age: 12,
-    style: 26,
-    jaw: -20,
-    height: 172,
-    hairTint: "#70656a",
-    iris: "brown",
-    outfit: "male_casualsuit06",
-  },
-  {
-    ...base,
-    name: "Viktor",
-    skin: 5,
-    age: 70,
-    form: 0,
-    hair: "short02",
-    style: 76,
-    full: -15,
-    iris: "grey",
-    outfit: "male_elegantsuit01",
-    height: 178,
-  },
-];
 const panels = {
   Face: [
     ["Art direction", ["style", "Stylization", 0, 100, "Natural", "Stylized"]],
@@ -187,6 +92,7 @@ const panels = {
       ["mouth", "Mouth width"],
       ["lips", "Lip height"],
     ],
+    facialAnatomy,
   ],
   Body: [
     [
@@ -198,6 +104,7 @@ const panels = {
       ["muscle", "Muscle", 0, 85],
       ["shoulder", "Torso taper", -75, 75],
     ],
+    ...bodyAnatomy,
   ],
   Look: [
     [
@@ -352,6 +259,15 @@ for (const k in panels) {
   };
   $("tabs").append(b);
 }
+function readout() {
+  const box = $("readout");
+  if (!box || !current) return;
+  box.innerHTML =
+    "<h3>Rest measurements</h3>" +
+    Object.entries(measurements(current.rig))
+      .map(([k, v]) => '<p class="row">' + k + "<output>" + v + "</output></p>")
+      .join("");
+}
 function fields() {
   document
     .querySelectorAll("#tabs button")
@@ -444,6 +360,13 @@ function fields() {
       };
       input.onchange = commit;
     }
+  }
+  if (tab === "Body") {
+    $("fields").insertAdjacentHTML(
+      "beforeend",
+      '<div class="section" id="readout"></div>',
+    );
+    readout();
   }
 }
 fields();
@@ -612,6 +535,7 @@ async function update(reset) {
     helper.dispose();
   }
   current = next;
+  readout();
   helper = new T.SkeletonHelper(current.group);
   helper.material.depthTest = false;
   helper.renderOrder = 10;
@@ -632,7 +556,11 @@ $("save").onclick = () => save(JSON.stringify(p, null, 2), "json");
 $("open").onclick = () => $("file").click();
 $("file").onchange = async (e) => {
   try {
-    const next = { ...defaults, ...JSON.parse(await e.target.files[0].text()) };
+    const next = {
+      ...defaults,
+      ...neutral,
+      ...JSON.parse(await e.target.files[0].text()),
+    };
     if (!presets.some((x) => x.name === next.name)) throw Error();
     for (const panel of Object.values(panels))
       for (const [, ...rows] of panel)

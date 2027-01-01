@@ -49,7 +49,7 @@ export const expressionRows = [
     ["sneer", "Sneer", 0, 100],
   ],
 ];
-export function faceLayers(data, p, count) {
+export function faceLayers(data, p, count, factor) {
   const layers = {};
   const u = p.form / 100;
   for (const [family, gain] of [
@@ -61,12 +61,13 @@ export function faceLayers(data, p, count) {
     for (const [name, rows] of Object.entries(data[family])) {
       const a = (layers[name] ??= new Float32Array(count * 3));
       const weight =
+        factor *
         gain *
         0.1 *
         (name.startsWith("blink") ? 1 + (p.eyes + p.style * 0.55) * 0.002 : 1);
       for (const [v, x, y, z] of rows) {
         a[v * 3] += x * weight;
-        a[v * 3 + 1] += (y * weight * p.height) / 176;
+        a[v * 3 + 1] += y * weight;
         a[v * 3 + 2] += z * weight;
       }
     }

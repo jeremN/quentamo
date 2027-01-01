@@ -1,3 +1,4 @@
+import { registerAnatomy, anatomyGains } from "./anatomy.js";
 import { faceLayers, attachFace, garment, performer } from "./performance.js";
 import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
@@ -26,11 +27,12 @@ function load(file) {
   return cache.get(file);
 }
 export async function initialize() {
-  const [db, bytes, mod, detail] = await Promise.all([
+  const [db, bytes, mod, detail, extra] = await Promise.all([
     unzip("mesh").then((r) => r.json()),
     unzip("shapes").then((r) => r.arrayBuffer()),
     WebAssembly.instantiateStreaming(fetch("./atelier.wasm")),
     unzip("face").then((r) => r.json()),
+    unzip("anatomy").then((r) => r.json()),
   ]);
   const wasm = mod.instance.exports,
     n = db.count * 3;
@@ -40,8 +42,10 @@ export async function initialize() {
       new Float32Array(bytes, i * n * 4, n),
     );
   });
+  registerAnatomy(wasm, db.layers, n, extra);
   function sculpt(p) {
     const gains = { base: 1 };
+    anatomyGains(p, gains);
     const style = p.style / 100;
     for (const [sex, f] of [
       ["male", p.frame / 100],
@@ -87,16 +91,27 @@ export async function initialize() {
     let ground = Infinity;
     for (const i of db.parts.skin.src)
       ground = Math.min(ground, pos[3 * i + 1]);
-    const factor =
-      p.height /
-      (10 *
-        (Math.max(...db.parts.skin.src.map((i) => pos[3 * i + 1])) - ground));
+    // Scale around the base of the neck. Adult head size changes much less
+    // than standing height. Blend through the neck to avoid a visible seam.
+    const top = Math.max(...db.parts.skin.src.map((i) => pos[3 * i + 1]));
+    const anchor = db.bones.find(([name]) => name === "neck02")[2];
+    const pivot =
+      anchor.reduce((sum, id) => sum + pos[id * 3 + 1], 0) / anchor.length;
+    const factor = (p.height / (10 * (top - ground))) ** 0.35;
+    const torso = (p.height * 0.1 - (top - pivot) * factor) / (pivot - ground);
     for (let i = 0; i < n; i += 3) {
-      pos[i] *= 0.1;
-      pos[i + 1] = (pos[i + 1] - ground) * factor * 0.1;
-      pos[i + 2] *= 0.1;
+      const blend = T.MathUtils.smoothstep(
+        pos[i + 1],
+        pivot - 0.32,
+        pivot + 0.32,
+      );
+      const scale = T.MathUtils.lerp(torso, factor, blend);
+      pos[i] *= scale * 0.1;
+      pos[i + 1] =
+        ((pivot - ground) * torso + (pos[i + 1] - pivot) * scale) * 0.1;
+      pos[i + 2] *= scale * 0.1;
     }
-    return pos;
+    return { pos, factor };
   }
   return async function build(p) {
     const group = new T.Group();
@@ -124,8 +139,8 @@ export async function initialize() {
             : null,
       ),
     );
-    const pos = sculpt(p);
-    const layers = faceLayers(detail.faces, p, db.count);
+    const { pos, factor } = sculpt(p);
+    const layers = faceLayers(detail.faces, p, db.count, factor);
     const center = (ids) =>
       ids
         .reduce((v, i) => v.add(new V().fromArray(pos, i * 3)), new V())
