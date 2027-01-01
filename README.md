@@ -160,3 +160,13 @@ python tools/surfaces.py --portrait
 Ouvrir **Eyes** dans le studio avec `?preset=portrait&view=eyes`. Sous **Face → Eyelids**, régler la voûte supérieure, la courbe inférieure et la position du sommet de la voûte. Passer à **Act** pour tester chaque clignement. La caméra suit le milieu des yeux pendant la lecture. Chaque paupière est échantillonnée sur neuf repères du maillage MakeHuman. La correction suit un arc local, sans solveur de collision avec la cornée. Les cils héritent de la sculpture et les morphs de fermeture la compensent dans le GLB. Les anciens JSON utilisent les valeurs neutres. Vérifier les cinq personnages avec `node tools/eyelids.js`.
 
 Avec `?preset=eyes`, Silas utilise des iris gris et des paupières remodelées. Deux reflets de studio sont calculés dans la vue 3D à partir de la normale de la cornée et du rayon de vue. Les textures du GLB restent indépendantes de la caméra. Blender utilise son propre éclairage et son matériau de Fresnel. Pour tester la sélection de WebGL 2 sur Chromium avec SwiftShader, lancer `SOFTWARE_GPU=1 URL='http://127.0.0.1:5173/?preset=eyes' node tools/portrait.js Eyes` après le démarrage de Vite.
+
+### Bouche et articulation
+
+Ouvrir `?preset=mouth` pour voir le sourire de Silas ou ajouter `&view=mouth` à un portrait. La caméra **Mouth** suit le milieu des deux lèvres. Dans **Act → Mouth**, **Upper lip · AU10** relève la lèvre supérieure. Le sourire et l’ouverture de la mâchoire contribuent aussi à ce mouvement. **Lip press** atténue le relèvement.
+
+Le morph d’ouverture compense la rotation de la mandibule déjà présente dans la cible source. Pour animer dans Blender, garder ensemble la rotation de l’os `jaw` et la clé `jawOpen` du clip. La clé `upperLipRaise` contient le résultat du couplage échantillonné. L’atténuation de la lumière sur la langue et les arcades est inscrite dans les couleurs des sommets. Elle reste fixe pendant l’animation.
+
+- `node tools/mouth.js` vérifie les cinq personnages au repos et sur onze ouvertures, dont le dégagement central devant les incisives. Ce test ne couvre pas toutes les collisions latérales.
+- Après le démarrage de Vite, `URL='http://127.0.0.1:5173/?preset=mouth' EXPORT=1 node tools/mouth-preview.js Mouth` produit trois captures et `/tmp/Mouth.glb`.
+- Convertir avec `blender -b --python-exit-code 1 -P tools/blender.py -- /tmp/Mouth.glb /tmp/Mouth.blend`, puis contrôler avec `blender -b /tmp/Mouth.blend --python-exit-code 1 -P tools/validate_mouth.py`.

@@ -32,13 +32,6 @@ try {
     await page.screenshot({ path: "/tmp/" + name + ".png" });
     console.log(name);
   }
-  async function set(k, v) {
-    await page.locator("#" + k).evaluate((e, v) => {
-      e.value = v;
-      e.dispatchEvent(new Event("input"));
-      e.dispatchEvent(new Event("change"));
-    }, v);
-  }
   await page.getByText("Act", { exact: true }).click();
   assert(await page.locator("#lipsView.active").count());
   for (const [name, smile, jaw] of [
@@ -46,11 +39,25 @@ try {
     ["open", 0, 100],
     ["smile", 85, 34],
   ]) {
-    await set("cornerL", 0);
-    await set("cornerR", 0);
-    await set("smile", smile);
-    await set("jawOpen", jaw);
+    await page.evaluate(
+      (values) => {
+        for (const [key, value] of Object.entries(values)) {
+          const e = document.getElementById(key);
+          e.value = value;
+          e.dispatchEvent(new Event("input"));
+          e.dispatchEvent(new Event("change"));
+        }
+      },
+      { cornerL: 0, cornerR: 0, smile, jawOpen: jaw },
+    );
     await capture(process.argv[2] + name);
+  }
+  if (process.env.EXPORT) {
+    await page.click("#export");
+    await page.check("#reel");
+    const file = page.waitForEvent("download", { timeout: 120000 });
+    await page.click("#download");
+    await (await file).saveAs("/tmp/" + process.argv[2] + ".glb");
   }
   assert.equal(errors.length, 0);
 } finally {

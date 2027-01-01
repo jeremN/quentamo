@@ -727,7 +727,7 @@ async function start() {
   new ResizeObserver(resize).observe(stage);
   build = await core;
   const preset = new URLSearchParams(location.search).get("preset");
-  if (["portrait", "braid", "natural", "eyes"].includes(preset)) {
+  if (["portrait", "braid", "natural", "eyes", "mouth"].includes(preset)) {
     const response = await fetch("./" + preset + ".json");
     if (!response.ok) throw new Error("Cannot load preset");
     p = { ...base, ...(await response.json()) };
@@ -739,7 +739,10 @@ async function start() {
     new URLSearchParams(location.search).get("view") === "eyes"
   )
     view = "eyes";
-  else if (new URLSearchParams(location.search).get("view") === "mouth")
+  else if (
+    preset === "mouth" ||
+    new URLSearchParams(location.search).get("view") === "mouth"
+  )
     view = "lipsView";
   else if (preset === "braid") view = "rear";
   await update(true);

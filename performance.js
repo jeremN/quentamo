@@ -19,6 +19,7 @@ export const defaults = {
   frown: 0,
   pucker: 0,
   jawOpen: 0,
+  upperLipRaise: 0,
   browsUp: 0,
   browsDown: 0,
   squint: 0,
@@ -70,6 +71,7 @@ export const expressionRows = [
     ["cheekRaise", "Cheek raise · AU6", 0, 100],
     ["frown", "Frown", 0, 100],
     ["jawOpen", "Open jaw", 0, 100],
+    ["upperLipRaise", "Upper lip · AU10", 0, 100],
     ["pucker", "Pucker", 0, 100],
     ["lipPress", "Lip press", 0, 100],
   ],
@@ -251,6 +253,12 @@ export function performer(group, rig, p, wasm) {
       100,
       settings.cheekRaise + 0.36 * values.smile,
     );
+    values.upperLipRaise =
+      Math.min(
+        100,
+        settings.upperLipRaise + 0.58 * values.smile + 0.49 * settings.jawOpen,
+      ) *
+      (1 - settings.lipPress / 100);
     const ageGain = 0.35 + 0.65 * T.MathUtils.smoothstep(settings.age, 20, 68);
     const lines = settings.folds * 0.01 * ageGain;
     values.crowFeet =

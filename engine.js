@@ -1,4 +1,4 @@
-import { separateJaw } from "./mouth.js";
+import { separateJaw, lipField, oralColors } from "./mouth.js";
 import { shapeLids } from "./eyelids.js";
 import { tailShapes } from "./dynamics.js";
 import { eyeFaces, irisMap, cornea, complexion } from "./surface.js";
@@ -192,6 +192,7 @@ export async function initialize() {
       };
     }
     expressionDetails(layers, pos, rig);
+    const shade = lipField(pos, layers);
     const lids = shapeLids(pos, layers, p, rig);
     for (const entry of Object.values(rig)) {
       const { bone, origin, rot, parent } = entry,
@@ -284,7 +285,7 @@ export async function initialize() {
         const eye = rig["eye.L"].origin;
         const n = new V();
         for (let i = 0; i < src.length; i++) {
-          const occlusion = detail.ao[i] ** (1.25 + amount);
+          const occlusion = shade[src[i]] * detail.ao[i] ** (1.25 + amount);
           const x = Math.abs(vertices[3 * i]),
             y = vertices[3 * i + 1],
             z = vertices[3 * i + 2];
@@ -317,6 +318,11 @@ export async function initialize() {
         }
         g.setAttribute("color", new T.BufferAttribute(colors, 3));
       }
+      if (label === "Teeth" || label === "Tongue")
+        g.setAttribute(
+          "color",
+          new T.BufferAttribute(oralColors(g, label, skeleton), 3),
+        );
       const mask = ["Brows", "Hair", "Lashes"].includes(label);
       const fine = label === "Brows" || label === "Lashes";
       const mat =
@@ -324,7 +330,7 @@ export async function initialize() {
           ? cornea()
           : new T.MeshStandardMaterial({
               name: label,
-              vertexColors: label === "Skin",
+              vertexColors: g.hasAttribute("color"),
               roughnessMap: label === "Skin" ? roughness : null,
               map: maps[index],
               normalMap: normals[index],

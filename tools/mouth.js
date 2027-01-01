@@ -33,6 +33,25 @@ for (const preset of presets) {
       lower.push(i);
   }
   assert(lower.length > 0);
+  for (const name of ["Teeth", "Tongue"]) {
+    const part = m.group.getObjectByName(name);
+    assert(part.material.vertexColors);
+    const colors = part.geometry.attributes.color.array;
+    assert(colors.every((x) => x > 0 && x <= 1));
+    assert(Math.max(...colors) > Math.min(...colors) * 3);
+  }
+  m.pose(settings, null);
+  const rest = point(474),
+    lip = point(523);
+  assert(Math.abs(rest.y - lip.y) < 0.0006, preset.name + " seam");
+  m.pose({ ...settings, upperLipRaise: 100 }, null);
+  assert(point(474).y - rest.y > 0.004);
+  assert(point(523).distanceTo(lip) < 0.0001);
+  m.pose({ ...settings, lipPress: 100, upperLipRaise: 100 }, null);
+  assert.equal(
+    skin.morphTargetInfluences[skin.morphTargetDictionary.upperLipRaise],
+    0,
+  );
   let prev = -Infinity;
   for (let jawOpen = 0; jawOpen <= 100; jawOpen += 10) {
     m.pose({ ...settings, jawOpen }, null);
