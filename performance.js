@@ -1,3 +1,4 @@
+import { handSolver } from "./hands.js";
 import { jawAngle } from "./mouth.js";
 import { contactSolver, tailSolver } from "./dynamics.js";
 import { angles, muscleSolver } from "./muscle.js";
@@ -34,6 +35,8 @@ export const defaults = {
   stride: 0,
   knee: 0,
   grip: 0,
+  spread: 0,
+  thumb: 0,
   motion: "Idle",
   secondary: 70,
   effort: 12,
@@ -211,6 +214,7 @@ function blinkPulse(dt) {
 }
 export function performer(group, rig, p, wasm, curves) {
   const legs = { L: legSolver(rig, ".L"), R: legSolver(rig, ".R") };
+  const hands = { L: handSolver(rig, "L"), R: handSolver(rig, "R") };
   const solve = muscleSolver(wasm, legs, rig, curves);
   const tail = tailSolver();
   const contacts = contactSolver(group, rig, p);
@@ -298,9 +302,11 @@ export function performer(group, rig, p, wasm, curves) {
         .copy(up)
         .invert()
         .multiply(
-          axis
-            ? new T.Quaternion().setFromAxisAngle(axis, x)
-            : new T.Quaternion().setFromEuler(new T.Euler(x, y, z)),
+          x?.isQuaternion
+            ? x
+            : axis
+              ? new T.Quaternion().setFromAxisAngle(axis, x)
+              : new T.Quaternion().setFromEuler(new T.Euler(x, y, z)),
         )
         .multiply(up)
         .multiply(rest);
@@ -363,14 +369,7 @@ export function performer(group, rig, p, wasm, curves) {
       );
       rotate("wrist" + suffix, 0, 0, greeting * 0.22 * Math.cos(phase * 8));
 
-      for (let finger = 2; finger <= 5; finger++)
-        for (let joint = 1; joint <= 3; joint++)
-          rotate(
-            "finger" + finger + "-" + joint + suffix,
-            0,
-            0,
-            -s * grip * 0.01,
-          );
+      hands[side](grip, settings.spread, settings.thumb, rotate);
     }
     for (const mesh of morphs)
       for (const [k, i] of Object.entries(mesh.morphTargetDictionary))

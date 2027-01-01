@@ -100,7 +100,7 @@ export function angles(p, s, time, leg) {
   return {
     hip,
     curling: time !== null && p.motion === "Curl",
-    grip: T.MathUtils.lerp(p.grip, Math.max(p.grip, 72), curl),
+    grip: T.MathUtils.lerp(p.grip, Math.max(p.grip, 96), curl),
     knee,
     bend,
     greeting,

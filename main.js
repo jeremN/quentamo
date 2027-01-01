@@ -23,6 +23,7 @@ import {
   ScanFace,
   PersonStanding,
   BicepsFlexed,
+  Hand,
   Focus,
   Box,
   Bone,
@@ -46,6 +47,7 @@ const icons = {
   ScanFace,
   PersonStanding,
   BicepsFlexed,
+  Hand,
   Focus,
   Box,
   Bone,
@@ -221,6 +223,8 @@ const panels = {
       ["arms", "Lower arms", -55, 48],
       ["bend", "Elbow bend", 0, 100],
       ["grip", "Finger curl", 0, 100],
+      ["spread", "Finger spread", -50, 100],
+      ["thumb", "Thumb opposition", -100, 100],
     ],
     ["Legs", ["stride", "Stride"], ["knee", "Bend knees", 0, 95]],
   ],
@@ -299,7 +303,7 @@ for (const k in panels) {
     fields();
     $("fields").scrollTop = 0;
     if (k === "Act" && !isDetail(view)) setView("face");
-    if (k === "Pose" && view !== "flexView")
+    if (k === "Pose" && view !== "flexView" && view !== "handView")
       setView(p.motion === "Curl" ? "flexView" : "body");
     if (k === "Body" || (k === "Face" && !isDetail(view)))
       setView(k.toLowerCase());
@@ -481,6 +485,13 @@ function isDetail(v) {
   return v === "eyes" || v === "lipsView";
 }
 function detailFocus() {
+  if (view === "handView")
+    return current.rig["finger3-1.L"].bone
+      .getWorldPosition(new T.Vector3())
+      .lerp(
+        current.rig["finger3-3.L"].bone.getWorldPosition(new T.Vector3()),
+        0.34,
+      );
   if (view === "lipsView") return current.mouthFocus();
   return current.rig["eye.L"].bone
     .getWorldPosition(new T.Vector3())
@@ -488,11 +499,37 @@ function detailFocus() {
 }
 function setView(v) {
   view = v;
-  for (const k of ["face", "eyes", "lipsView", "body", "rear", "flexView"])
+  for (const k of [
+    "face",
+    "eyes",
+    "lipsView",
+    "body",
+    "rear",
+    "flexView",
+    "handView",
+  ])
     $(k).classList.toggle("active", k === v);
   if (!current) return;
   frameLight();
   const target = current.rig["eye.L"].origin;
+  if (v === "handView") {
+    current.pose(p, scrubbing ? clock : null);
+    const focus = detailFocus();
+    controls.target.copy(focus);
+    const span = current.rig["wrist.L"].origin.distanceTo(
+      current.rig["finger3-1.L"].origin,
+    );
+    camera.position
+      .copy(focus)
+      .add(
+        new T.Vector3(2, 0.8, 4.7).multiplyScalar(
+          span * Math.max(1, 1.15 / camera.aspect),
+        ),
+      );
+    controls.update();
+    dirty = true;
+    return;
+  }
   if (isDetail(v)) {
     current.pose(p, scrubbing ? clock : null);
     const focus = detailFocus();
@@ -557,7 +594,15 @@ function setView(v) {
   controls.update();
   dirty = true;
 }
-for (const v of ["face", "eyes", "lipsView", "body", "rear", "flexView"])
+for (const v of [
+  "face",
+  "eyes",
+  "lipsView",
+  "body",
+  "rear",
+  "flexView",
+  "handView",
+])
   $(v).onclick = () => setView(v);
 $("resetCam").onclick = () => setView(view);
 $("wire").onclick = () => {
@@ -616,7 +661,7 @@ function render() {
   $("timeline").value = clock;
   $("stamp").textContent = clock.toFixed(2) + " s";
   current.pose(p, scrubbing ? clock : null);
-  if (isDetail(view)) {
+  if (isDetail(view) || view === "handView") {
     const shift = detailFocus().sub(controls.target);
     camera.position.add(shift);
     controls.target.add(shift);
@@ -808,6 +853,8 @@ async function start() {
   )
     view = "lipsView";
   else if (preset === "braid") view = "rear";
+  if (new URLSearchParams(location.search).get("view") === "hand")
+    view = "handView";
   await update(true);
   for (const b of document.querySelectorAll("button,input,select"))
     b.disabled = false;
