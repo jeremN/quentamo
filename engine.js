@@ -1,3 +1,4 @@
+import { expressionRelief } from "./wrinkles.js";
 import { separateJaw, lipField, oralColors } from "./mouth.js";
 import { shapeLids } from "./eyelids.js";
 import { tailShapes } from "./dynamics.js";
@@ -30,7 +31,9 @@ function load(file) {
       file,
       loader.loadAsync("./" + file).then((t) => {
         t.colorSpace =
-          file.endsWith("_normal.jpg") || file.endsWith("_rough.jpg")
+          file === "expression-height.png" ||
+          /^skin_(normal|rough)(_4k)?\.jpg$/.test(file) ||
+          file.endsWith("_normal.jpg")
             ? T.NoColorSpace
             : T.SRGBColorSpace;
         t.name = file;
@@ -159,7 +162,10 @@ export async function initialize() {
             : null,
       ),
     );
-    const roughness = await load("skin_rough" + suffix + ".jpg");
+    const [roughness, relief] = await Promise.all([
+      load("skin_rough" + suffix + ".jpg"),
+      load("expression-height.png"),
+    ]);
     let guides;
     if (p.hair !== "none" && p.fibres > 0) {
       if (!atlas.has(p.hair))
@@ -386,6 +392,7 @@ export async function initialize() {
       }
     });
     tailShapes(group, rig, p);
+    const syncFolds = expressionRelief(group.getObjectByName("Skin"), relief);
     const { pose, clip, reset } = performer(group, rig, p, wasm);
     const [upperLip, lowerLip] = [474, 523].map((id) =>
       db.parts.skin.src.indexOf(id),
@@ -399,7 +406,10 @@ export async function initialize() {
           .lerp(skin.getVertexPosition(lowerLip, new V()), 0.5)
           .applyMatrix4(skin.matrixWorld);
       },
-      pose,
+      pose(...args) {
+        pose(...args);
+        syncFolds();
+      },
       rig,
       skeleton,
       dispose() {

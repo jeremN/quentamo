@@ -1,3 +1,4 @@
+import { setupWrinkles } from "./wrinkles.js";
 import { setupOptics } from "./surface.js";
 import { base, presets } from "./presets.js";
 import {
@@ -703,6 +704,7 @@ async function start() {
       renderer = new WebGPURenderer({ alpha: true, antialias: true });
       await renderer.init();
       await setupOptics();
+      await setupWrinkles();
     } catch {
       renderer = null;
     }
@@ -727,7 +729,11 @@ async function start() {
   new ResizeObserver(resize).observe(stage);
   build = await core;
   const preset = new URLSearchParams(location.search).get("preset");
-  if (["portrait", "braid", "natural", "eyes", "mouth"].includes(preset)) {
+  if (
+    ["portrait", "braid", "natural", "eyes", "mouth", "expression"].includes(
+      preset,
+    )
+  ) {
     const response = await fetch("./" + preset + ".json");
     if (!response.ok) throw new Error("Cannot load preset");
     p = { ...base, ...(await response.json()) };

@@ -261,6 +261,16 @@ export function performer(group, rig, p, wasm) {
       (1 - settings.lipPress / 100);
     const ageGain = 0.35 + 0.65 * T.MathUtils.smoothstep(settings.age, 20, 68);
     const lines = settings.folds * 0.01 * ageGain;
+    for (const side of ["L", "R"])
+      values["smileFold" + side] =
+        lines *
+        Math.min(
+          100,
+          values.smile +
+            values["corner" + side] +
+            0.22 * values.upperLipRaise +
+            0.18 * values.sneer,
+        );
     values.crowFeet =
       lines *
       Math.min(
@@ -417,6 +427,11 @@ export function expressionDetails(layers, pos, rig) {
       }
     }
   }
+  const mouthY = pos[474 * 3 + 1];
+  const mouthWidth = Math.abs(pos[7187 * 3]);
+  const noseY = pos[317 * 3 + 1];
+  const smileL = (layers.smileFoldL = new Float32Array(pos.length));
+  const smileR = (layers.smileFoldR = new Float32Array(pos.length));
   const cheek = (layers.cheekRaise = new Float32Array(pos.length));
   const crease = (layers.crowFeet = new Float32Array(pos.length));
   const forehead = (layers.foreheadFold = new Float32Array(pos.length));
@@ -424,6 +439,18 @@ export function expressionDetails(layers, pos, rig) {
     const x = Math.abs(pos[i]) / gain,
       y = (pos[i + 1] - eye.y) / gain,
       z = (pos[i + 2] - eye.z) / gain;
+    const t = (noseY - pos[i + 1]) / Math.max(0.01, noseY - mouthY);
+    if (t > -0.3 && t < 1.6 && z > -0.003) {
+      const offset =
+        Math.abs(pos[i]) / mouthWidth - (0.64 + 0.78 * t - 0.28 * t * t);
+      const bank = Math.exp(-(((offset - 0.17) / 0.21) ** 2));
+      const valley = Math.exp(-((offset / 0.115) ** 2));
+      const falloff =
+        Math.exp(-(((t - 0.57) / 0.64) ** 4)) *
+        T.MathUtils.smoothstep(z, -0.003, 0.009);
+      const fold = pos[i] > 0 ? smileL : smileR;
+      fold[i + 2] = gain * 0.0011 * falloff * (0.62 * bank - valley);
+    }
     if (y < -0.065 || y > 0.09 || x > 0.075 || z < -0.018) continue;
     const front = T.MathUtils.smoothstep(z, -0.018, 0.006);
     const mask =
