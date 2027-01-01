@@ -2,7 +2,17 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
   executablePath: "/usr/bin/chromium",
-  args: ["--enable-unsafe-swiftshader"],
+  args: [
+    "--enable-unsafe-swiftshader",
+    ...(process.env.SOFTWARE_GPU
+      ? [
+          "--enable-unsafe-webgpu",
+          "--disable-gpu-watchdog",
+          "--enable-features=Vulkan",
+          "--use-vulkan=swiftshader",
+        ]
+      : []),
+  ],
 });
 try {
   const page = await browser.newPage({
@@ -29,6 +39,8 @@ try {
     await page.locator("#file").setInputFiles(process.env.CHARACTER);
     await page.waitForSelector("#stage[data-model]", { timeout: 90000 });
   }
+  if (process.env.SOFTWARE_GPU)
+    assert.equal(await page.locator("#gpu").innerText(), "WebGL 2");
   await page.screenshot({ path: "/tmp/" + id + ".png" });
   if (process.env.EXPORT) {
     await page.click("#export");

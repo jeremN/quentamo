@@ -1,3 +1,4 @@
+import { setupOptics } from "./surface.js";
 import { base, presets } from "./presets.js";
 import {
   neutral,
@@ -605,8 +606,14 @@ async function update(reset) {
   helper.renderOrder = 10;
   scene.add(current.group, helper);
   if (reset) setView(view);
-  $("status").hidden = true;
   render();
+  // WebGPU submits asynchronously. Signal readiness only after the new
+  // character's first frame, without stalling continuous slider updates.
+  if (reset && renderer.backend?.isWebGPUBackend) {
+    await renderer.waitForGPU();
+    if (rev !== version) return;
+  }
+  $("status").hidden = true;
   stage.dataset.model = p.name;
 }
 function save(data, ext) {
@@ -672,11 +679,19 @@ async function start() {
   const core = initialize();
   for (const b of document.querySelectorAll("button,input,select"))
     b.disabled = true;
-  if (navigator.gpu && (await navigator.gpu.requestAdapter())) {
+  // SwiftShader can lose the WebGPU device while compiling the portrait.
+  // Choose WebGL before either backend claims the canvas.
+  const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+  if (
+    adapter &&
+    !adapter.info?.isFallbackAdapter &&
+    adapter.info?.architecture !== "swiftshader"
+  ) {
     try {
       const { WebGPURenderer } = await import("three/webgpu");
       renderer = new WebGPURenderer({ alpha: true, antialias: true });
       await renderer.init();
+      await setupOptics();
     } catch {
       renderer = null;
     }
@@ -701,14 +716,17 @@ async function start() {
   new ResizeObserver(resize).observe(stage);
   build = await core;
   const preset = new URLSearchParams(location.search).get("preset");
-  if (["portrait", "braid", "natural"].includes(preset)) {
+  if (["portrait", "braid", "natural", "eyes"].includes(preset)) {
     const response = await fetch("./" + preset + ".json");
     if (!response.ok) throw new Error("Cannot load preset");
     p = { ...base, ...(await response.json()) };
     history = [p];
     fields();
   }
-  if (new URLSearchParams(location.search).get("view") === "eyes")
+  if (
+    preset === "eyes" ||
+    new URLSearchParams(location.search).get("view") === "eyes"
+  )
     view = "eyes";
   else if (preset === "braid") view = "rear";
   await update(true);

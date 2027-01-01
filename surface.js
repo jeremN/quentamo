@@ -17,39 +17,71 @@ export function eyeFaces(part, outer) {
   }
   return faces;
 }
-let studio;
-function softBoxes() {
-  if (studio) return studio;
-  const w = 256,
-    h = 128;
-  const pixels = new Uint16Array(w * h * 4);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      const key = Math.abs(x - 201) < 6 && Math.abs(y - 80) < 4;
-      const fill = Math.abs(x - 161) < 3 && Math.abs(y - 74) < 7;
-      const luminance = key ? 190 : fill ? 55 : 0;
-      for (let c = 0; c < 3; c++)
-        pixels[i + c] = T.DataUtils.toHalfFloat(luminance);
-      pixels[i + 3] = T.DataUtils.toHalfFloat(1);
-    }
-  studio = new T.DataTexture(pixels, w, h, T.RGBAFormat, T.HalfFloatType);
-  studio.mapping = T.EquirectangularReflectionMapping;
-  studio.needsUpdate = true;
-  return studio;
+// Two camera-mounted softboxes sampled with the reflected view ray. They
+// move over the curved surface with gaze, and are never baked into the iris.
+const boxes = [
+  [-0.38, 0.13, 0.135, 0.105, 0.83],
+  [0.46, -0.08, 0.052, 0.116, 0.39],
+];
+let nodes;
+export async function setupOptics() {
+  const {
+    positionViewDirection,
+    normalView,
+    vec2,
+    vec3,
+    float,
+    reflect,
+    smoothstep,
+  } = await import("three/tsl");
+  const ray = reflect(positionViewDirection.negate(), normalView);
+  let light = float(0);
+  for (const [x, y, w, h, power] of boxes) {
+    const uv = ray.xy.sub(vec2(x, y)).div(vec2(w, h)).abs();
+    const edge = uv.x.max(uv.y);
+    light = light.add(smoothstep(0.55, 1.22, edge).oneMinus().mul(power));
+  }
+  light = light.mul(smoothstep(0.3, 0.65, ray.z));
+  nodes = {
+    opacityNode: light.add(0.12),
+    emissiveNode: vec3(0.94, 0.97, 1).mul(light).mul(1.7),
+  };
 }
 export function cornea() {
-  return new T.MeshPhysicalMaterial({
+  const mat = new T.MeshPhysicalMaterial({
     name: "Cornea",
     color: "#10151a",
     transparent: true,
-    opacity: 0.19,
+    opacity: 0.12,
     depthWrite: false,
     roughness: 0.105,
     ior: 1.376,
-    envMap: softBoxes(),
-    envMapIntensity: 3.4,
   });
+  if (nodes) Object.assign(mat, nodes);
+  mat.onBeforeCompile = (shader) => {
+    const lights = boxes
+      .map(
+        ([x, y, w, h, power]) => `
+      {
+        vec2 uvBox = abs((eyeRay.xy - vec2(${x},${y}))/vec2(${w},${h}));
+        glint += ${power} * (1.0-smoothstep(0.55,1.22,max(uvBox.x,uvBox.y)));
+      }`,
+      )
+      .join("");
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+      vec3 eyeRay = reflect(-normalize(vViewPosition), normal);
+      float glint=0.0;
+      ${lights}
+      glint *= smoothstep(0.3,0.65,eyeRay.z);
+      diffuseColor.a += glint;
+      outgoingLight += vec3(0.94,0.97,1.0)*glint*1.7;
+      #include <opaque_fragment>
+    `,
+    );
+  };
+  return mat;
 }
 
 // Bake the chosen pigment into the exported base colour. Keep shared source
