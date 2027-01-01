@@ -192,6 +192,13 @@ if showcase:
     scene.timeline_markers['Wave'].camera=wide
     scene.timeline_markers['Walk'].camera=wide
     scene.frame_set(0)
+elif rig.animation_data and rig.animation_data.action and 'Curl' in rig.animation_data.action.name:
+    scale=eye.z/1.7
+    target=Vector((0,-.08*scale,eye.z*.81))
+    scene.camera=place(bpy.data.cameras.new('Upper body'),target+Vector((1,-2.1,.14))*scale)
+    scene.camera.data.lens=60
+    scene.timeline_markers.new('Peak contraction',frame=48)
+    scene.frame_set(48)
 if 'Hair' in bpy.data.objects:
     hair=next(n for n in bpy.data.objects['Hair'].active_material.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
     hair.inputs['Anisotropic'].default_value=.5

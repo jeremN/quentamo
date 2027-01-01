@@ -74,6 +74,14 @@ Télécharger [le profil naturel](public/natural.json) puis le charger avec le b
 
 **Pose → Muscle tension** règle l’effort volontaire. **Muscle response** règle l’amplitude des déformations. Le calcul à 120 Hz dans Rust modélise le délai de contraction et de relâchement, le raccourcissement et la variation du rayon à volume cylindrique constant. Chaque côté possède six zones, biceps, triceps, avant-bras, quadriceps, ischio-jambiers et mollet. Le système est une approximation par clés de forme localisées. Il ne résout pas la mécanique interne des fibres et des tendons.
 
+### Flexion des bras
+
+Ouvrir `/?preset=flex` pour voir [Silas](public/flex.json) en pleine contraction, puis appuyer sur lecture. Pour un autre personnage, choisir **Pose → Clip → Biceps curl**. Le bouton biceps recadre le haut du corps. Le clip de quatre secondes suit le plan épaule-coude-poignet de chaque bras et ferme progressivement les doigts. Le raccourcissement est estimé entre l’épaule et un point situé à 18 % de la longueur de l’avant-bras.
+
+**Joint volume** règle les corrections de volume du coude et du genou. Pour isoler leur effet, régler **Muscle response** à zéro et faire varier **Elbow bend** ou la flexion du genou. Les corrections sont étalonnées sur la peau à la création du personnage. **Body → Skin glide** module aussi le glissement tangentiel près du pli interne. Le test `node tools/volume.js` mesure un volume local sur les triangles voisins, refermés vers le pivot. Il vérifie les deux côtés des cinq profils avec une tolérance de 1 %. Cette mesure ne garantit ni le volume de chaque muscle ni l’absence d’intersections.
+
+Pour exporter la flexion, garder **Include animation** coché et laisser la séquence de douze secondes décochée. Après conversion avec `tools/blender.py`, la scène s’ouvre à l’image 48 avec une caméra dédiée. Vérifier la boucle du profil de démonstration avec `blender -b Flex.blend --python-exit-code 1 -P tools/validate_flex.py`.
+
 Les clips contiennent les poids animés sur la peau et la tenue. Dans Blender, modifier ces courbes pour une nouvelle animation. Une modification manuelle des os dans Blender ne relance pas le calcul Rust.
 
 ## Animation et Blender
@@ -84,7 +92,7 @@ Les clips contiennent les poids animés sur la peau et la tenue. Dans Blender, m
 | --- | --- |
 | Animation désactivée | Squelette au repos avec clés de forme éditables |
 | Include animation | Boucle de quatre secondes selon le mouvement choisi dans Pose |
-| All motions | Séquence de douze secondes avec repos, salut et marche sur place |
+| Idle, Wave and Walk | Séquence de douze secondes avec repos, salut et marche sur place |
 
 Le mode Walk utilise la longueur des jambes sculptées pour calculer les angles des hanches et des genoux. Il prend la main sur les réglages manuels des jambes. Les animations comprennent les clignements et les 12 déformations musculaires. Un ressort amorti entraîne le bas des vestes compatibles.
 
