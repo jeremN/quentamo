@@ -34,6 +34,15 @@ Ouvrir l'adresse locale affichée. Pour produire une version statique, utiliser 
 
 ![Comparaison de six variantes](docs/variations.png)
 
+## Portrait et mouvement
+
+Charger [le profil portrait](public/portrait.json) ou [la tresse animée](public/braid.json) avec le bouton dossier. Les anciens profils héritent des paramètres par défaut pour les nouveaux réglages.
+
+- **Look → Complexion**. Pupil size et Limbal ring agissent sur les deux yeux. La texture générée de 1024 × 1024 est incluse dans le GLB. La pupille garde sa taille pendant le clip.
+- **Act**. Lid follow règle la réponse au regard vertical. Les commandes AU2, AU6 et AU12 s’inspirent du système FACS. Les deux sourcils externes et les deux commissures sont indépendants. Expression lines contrôle deux déformations de surface liées aux joues, au sourire, au plissement des yeux et aux sourcils.
+- **Body → Skin glide**. Les clés musculaires incluent une composante tangentielle qui rapproche les points de la peau du ventre musculaire. Le vêtement reçoit 28 % du coefficient de glissement. L’effet dépend de la contraction et reste une approximation géométrique.
+- **Look → Hair → Tail motion**. Sur Ponytail et Braid, lancer Walk pour voir le balancement. Un pendule amorti à 120 Hz pilote trois clés exportées. Dans Blender, le modificateur Tail dynamics applique les déplacements de Fibres aux courbes Groom. Le dégagement contre le dos se calcule sur la tenue au repos. Vérifier les intersections lors des rotations de la tête ou d’un changement de tenue.
+
 ## Anatomie, chevelure et surfaces
 
 Les 18 réglages anatomiques supplémentaires couvrent notamment l’écartement des yeux, les tempes, le nez, le menton, la largeur du bassin et les longueurs des segments des bras et des jambes. Dans **Body**, les mesures au repos proviennent des centres articulaires du squelette. Elles ne représentent ni la circonférence du corps ni les dimensions extérieures du vêtement.
@@ -44,7 +53,7 @@ Le réglage de taille applique les déformations des membres puis répartit la m
 
 Avec la coupe **Swept**, le curseur **Hairline** ajoute des mèches fines à la jonction du front et des cheveux. Le calcul utilise les surfaces déformées de la peau et de la coiffure et tient compte des zones transparentes. La densité dépend également de **Strand density**. À zéro, le maillage des mèches d’origine reste inchangé. Pour retrouver ces mèches dans Blender, utiliser le convertisseur du dépôt. Les dernières courbes de Groom correspondent à la bordure, avec un rayon réduit.
 
-**Look → Complexion** contrôle la brillance, le relief des pores, la coloration des joues, les taches de rousseur et l’ombre de barbe. Les cartes de normales et de rugosité font 2048 × 2048 pixels. La cornée transparente a une géométrie distincte de l’iris. Dans Blender, le convertisseur ajoute le matériau de cornée, la diffusion sous la surface et deux niveaux de subdivision au rendu. La vue de travail conserve la résolution du maillage de base.
+**Look → Complexion** contrôle la brillance, le relief des pores, la coloration des joues, les taches de rousseur et l’ombre de barbe. Le réglage **Skin detail** propose des cartes de normales et de rugosité en 2K ou 4K. En 4K, les deux cartes ajoutent environ 16 Mo à télécharger. La résolution des textures de couleur reste inchangée. La cornée transparente a une géométrie distincte de l’iris. Dans Blender, le convertisseur ajoute le matériau de cornée, la diffusion sous la surface et deux niveaux de subdivision au rendu. La vue de travail conserve la résolution du maillage de base.
 
 Télécharger [le profil naturel](public/natural.json) puis le charger avec le bouton dossier. Voici [le rendu de ce profil à 0 % de stylisation](public/natural.png). Les taches de rousseur et l’ombre de barbe font partie de la texture de couleur exportée. Pour régénérer les deux masques, lancer `python tools/complexion.py` avec NumPy, Pillow et SciPy après avoir préparé les maillages. Le [comparateur interactif](public/compare.html) est disponible à l’adresse `/compare.html` du studio.
 
@@ -127,4 +136,5 @@ Pour reproduire les ressources de détail, après pack.py et detail.py, lancer l
 python tools/anatomy.py CHEMIN_MAKEHUMAN/makehuman/data
 python tools/groom.py
 python tools/surfaces.py
+python tools/surfaces.py --portrait
 ```

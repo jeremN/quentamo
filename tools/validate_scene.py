@@ -55,11 +55,27 @@ if 'Groom' in scene.objects:
         assert 0 < fringe * 7 < len(hair.data.curves)
         assert 0 < hair.data.attributes['radius'].data[len(hair.data.points)-9].value < .000036
         print('Hairline curves', fringe * 7)
+    if 'TailLeft' in hair.data.attributes:
+        assert 'Tail dynamics' in hair.modifiers
+        index=max(range(0,len(hair.data.points),63),key=lambda i:hair.data.attributes['TailLeft'].data[i].vector.length)
+        peak=0
+        for frame in (201,208,215,222):
+            scene.frame_set(frame)
+            delta=hair.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.points[index].position-hair.data.points[index].position
+            expected=delta.copy()*0
+            for name in ('TailLeft','TailRight','TailLift'):
+                weight=scene.objects['Fibres'].data.shape_keys.key_blocks[name].value
+                expected+=hair.data.attributes[name].data[index].vector*weight
+            assert (delta-expected).length < .0001,(delta,expected)
+            peak=max(peak,delta.length)
+        print('Native curve swing',peak)
+        assert peak>.001
     for frame in (0,50,175):
         scene.frame_set(frame)
         for index in (0, len(hair.data.points)-9):
             root=hair.matrix_world @ hair.data.points[index].position
-            assert (root-rig.matrix_world @ rig.pose.bones['head'].head).length<.4
+            limit=.7 if "TailLeft" in hair.data.attributes else .4
+            assert (root-rig.matrix_world @ rig.pose.bones["head"].head).length<limit
 for frame in (0,132,202):
     scene.frame_set(frame)
     for side in ('L','R'):

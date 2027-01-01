@@ -151,6 +151,7 @@ const panels = {
       ["hairline", "Hairline · Swept", 0, 100],
       ["volume", "Lift", 0, 100],
       ["flyaways", "Flyaways", 0, 100],
+      ["sway", "Tail motion", 0, 100],
     ],
     [
       "Wardrobe",
@@ -292,6 +293,7 @@ function fields() {
     $("fields").append(div);
     for (const [k, label, min = -100, max = 100, left, right] of rows) {
       if (k === "hairline" && p.hair !== "short04") continue;
+      if (k === "sway" && !["ponytail01", "braid01"].includes(p.hair)) continue;
       const row = document.createElement("div");
       div.append(row);
       if (Array.isArray(min)) {
@@ -652,6 +654,14 @@ async function start() {
   resize();
   new ResizeObserver(resize).observe(stage);
   build = await core;
+  const preset = new URLSearchParams(location.search).get("preset");
+  if (["portrait", "braid", "natural"].includes(preset)) {
+    const response = await fetch("./" + preset + ".json");
+    if (!response.ok) throw new Error("Cannot load preset");
+    p = { ...base, ...(await response.json()) };
+    history = [p];
+    fields();
+  }
   await update(true);
   for (const b of document.querySelectorAll("button,input,select"))
     b.disabled = false;

@@ -1,3 +1,4 @@
+import { tailShapes } from "./dynamics.js";
 import { eyeFaces, irisMap, cornea, complexion } from "./surface.js";
 import { groom } from "./groom.js";
 import { muscleShapes } from "./muscle.js";
@@ -368,6 +369,7 @@ export async function initialize() {
         if (fibres) group.add(fibres);
       }
     });
+    tailShapes(group, rig, p);
     const { pose, clip, reset } = performer(group, rig, p, wasm);
     return {
       group,

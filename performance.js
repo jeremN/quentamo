@@ -1,3 +1,4 @@
+import { tailSolver } from "./dynamics.js";
 import { angles, muscleSolver } from "./muscle.js";
 import * as T from "three";
 
@@ -35,6 +36,7 @@ export const defaults = {
   response: 88,
   fibres: 65,
   hairline: 64,
+  sway: 72,
   volume: 62,
   flyaways: 12,
   stubble: 0,
@@ -194,6 +196,7 @@ function blinkPulse(dt) {
 export function performer(group, rig, p, wasm) {
   const legs = { L: legSolver(rig, ".L"), R: legSolver(rig, ".R") };
   const solve = muscleSolver(wasm, legs);
+  const tail = tailSolver();
   const morphs = group.children.filter((x) => x.morphTargetInfluences?.length);
   const animated = new Set();
   const springs = {
@@ -215,6 +218,7 @@ export function performer(group, rig, p, wasm) {
       ? Math.max(0, blinkPulse(t - 1.42), blinkPulse(t - 3.63))
       : 0;
     const values = { ...settings };
+    tail(settings, running ? t : null, values);
     for (const side of ["Left", "Right"])
       values["blink" + side] = Math.max(settings["blink" + side], blink * 100);
     const follow = (settings.gazeY * settings.lidFollow) / 100;

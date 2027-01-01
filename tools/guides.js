@@ -60,3 +60,36 @@ const triangles = (name) =>
 console.log("Eye layers", triangles("Eyes"), triangles("Cornea"));
 assert.equal(triangles("Eyes"), 1060);
 assert.equal(triangles("Cornea"), 980);
+for (const hair of ["ponytail01", "braid01"]) {
+  const p = { ...base, hair, motion: "Walk", sway: 100 };
+  const model = await build(p);
+  const [cap, fibres] = ["Hair", "Fibres"].map((k) =>
+    model.group.getObjectByName(k),
+  );
+  for (const m of [cap, fibres]) {
+    const a = m.geometry.morphAttributes.position[0];
+    assert(a.array.every(Number.isFinite));
+    assert(
+      a.array.some((x) => x > 0.001),
+      hair + m.name,
+    );
+  }
+  const strip = fibres.geometry.attributes.position;
+  for (let i = 0; i < strip.count; i += 2) {
+    const l = new T.Vector3().fromBufferAttribute(strip, i);
+    const r = new T.Vector3().fromBufferAttribute(strip, i + 1);
+    assert(l.distanceTo(r) < 0.003, "Ribbon width " + hair);
+    for (const delta of fibres.geometry.morphAttributes.position)
+      assert.equal(delta.getZ(i), delta.getZ(i + 1));
+  }
+  model.pose(p, 0.25);
+  const weights = cap.morphTargetInfluences.slice();
+  assert(weights.some((x) => x > 0.01));
+  assert.deepEqual(weights, fibres.morphTargetInfluences);
+  model.pose({ ...p, sway: 0 }, 1);
+  assert(cap.morphTargetInfluences.every((x) => x === 0));
+  model.pose(p, 4.25);
+  assert.deepEqual(weights, cap.morphTargetInfluences);
+  console.log(hair, "swing loop, attachment and bypass passed");
+  model.dispose();
+}

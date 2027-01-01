@@ -223,6 +223,46 @@ if 'Fibres' in bpy.data.objects:
     bpy.context.view_layer.update()
     rig.data.pose_position='POSE'
     bpy.context.view_layer.update()
+    # The GLB ribbons and cap share animated morph channels. Transfer the
+    # centreline deltas to each native child strand with driven geometry nodes.
+    if mesh.shape_keys and 'TailLeft' in mesh.shape_keys.key_blocks:
+        graph=bpy.data.node_groups.new('Tail dynamics','GeometryNodeTree')
+        graph.interface.new_socket(name='Geometry',in_out='INPUT',socket_type='NodeSocketGeometry')
+        graph.interface.new_socket(name='Geometry',in_out='OUTPUT',socket_type='NodeSocketGeometry')
+        mod=strands.modifiers.new('Tail dynamics','NODES')
+        mod.node_group=graph
+        previous=graph.nodes.new('NodeGroupInput')
+        previous.location=(-300,300)
+        for i,key in enumerate(('TailLeft','TailRight','TailLift')):
+            block=mesh.shape_keys.key_blocks[key]
+            changed=np.empty_like(coords)
+            block.data.foreach_get('co',changed)
+            delta=(changed-coords).reshape(count,9,2,3).mean(axis=2)
+            offset=curves.attributes.new(key,'FLOAT_VECTOR','POINT')
+            offset.data.foreach_set('vector',np.repeat(delta[:,None],children,axis=1).ravel())
+            field=graph.nodes.new('GeometryNodeInputNamedAttribute')
+            field.data_type='FLOAT_VECTOR'
+            field.inputs['Name'].default_value=key
+            field.location=(330*i,-310)
+            scale=graph.nodes.new('ShaderNodeVectorMath')
+            scale.operation='SCALE'
+            scale.location=(330*i,-50)
+            graph.links.new(field.outputs['Attribute'],scale.inputs[0])
+            driver=scale.inputs['Scale'].driver_add('default_value').driver
+            driver.type='AVERAGE'
+            var=driver.variables.new()
+            var.type='SINGLE_PROP'
+            var.targets[0].id_type='KEY'
+            var.targets[0].id=mesh.shape_keys
+            var.targets[0].data_path=block.path_from_id('value')
+            move=graph.nodes.new('GeometryNodeSetPosition')
+            move.location=(330*i,300)
+            graph.links.new(previous.outputs['Geometry'],move.inputs['Geometry'])
+            graph.links.new(scale.outputs['Vector'],move.inputs['Offset'])
+            previous=move
+        output=graph.nodes.new('NodeGroupOutput')
+        output.location=(990,300)
+        graph.links.new(previous.outputs['Geometry'],output.inputs['Geometry'])
     # Leave the original skinned ribbons available for game export.
     fibres.hide_render=True
     fibres.hide_set(True)
