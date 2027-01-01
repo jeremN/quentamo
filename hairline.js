@@ -15,7 +15,7 @@ function opacity(image) {
   return masks.get(image);
 }
 
-function depth(mesh, eye, scale, mask) {
+function depth(mesh, eye, scale, mask, side = 0) {
   const uv = mesh.geometry.attributes.uv.array;
   const a = mesh.geometry.attributes.position,
     indices = mesh.geometry.index.array;
@@ -23,6 +23,9 @@ function depth(mesh, eye, scale, mask) {
   const vertices = Array.from({ length: a.count }, (_, i) =>
     new Vector3().fromBufferAttribute(a, i).sub(eye).multiplyScalar(scale),
   );
+  // In side view depth runs along the head's lateral axis. The offsets
+  // keep both the temple and sideburn inside the existing millimetre grid.
+  if (side) for (const v of vertices) v.set(v.z + 40, v.y + 44, side * v.x);
   for (let i = 0; i < indices.length; i += 3) {
     const [p, q, r] = [
       vertices[indices[i]],
@@ -118,6 +121,68 @@ export function fringe(skin, hair, rig, p) {
         path.push(point);
       }
       if (path.length === 9) paths.push(path);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const skinSide = depth(skin, eye, scale, null, side);
+    const hairSide = depth(
+      hair,
+      eye,
+      scale,
+      opacity(hair.material.map.image),
+      side,
+    );
+    for (let row = 21; row <= 95; row++) {
+      let edge = 57;
+      while (
+        edge > 0 &&
+        !(
+          skinSide(edge, row) > 43 && hairSide(edge, row) >= skinSide(edge, row)
+        )
+      )
+        edge--;
+      if (!edge || hairSide(edge, row) - skinSide(edge, row) > 6) continue;
+      const count = Math.floor(p.hairline * p.fibres * 0.00175 + rand());
+      for (let j = 0; j < count; j++) {
+        const forward = 0.35 + 3.9 * rand() ** 2 + 0.65 * Math.sin(row * 0.32);
+        const length = 4 + rand() * 8;
+        const rise = 2.3 + rand() * 4;
+        const curl = rand() * 2.2 - 1.1;
+        const lift = 0.38 + rand() * 0.84;
+        const start = row + rand() - 0.5;
+        const path = [];
+        for (let k = 0; k < 9; k++) {
+          const t = k / 8,
+            arc = Math.sin(t * Math.PI);
+          const x = edge + forward - length * t;
+          const y = start + rise * t + curl * arc;
+          const u = Math.floor(x),
+            v = Math.floor(y);
+          const sample = (a, b) => Math.max(skinSide(a, b), hairSide(a, b));
+          const z =
+            (v + 1 - y) *
+              ((u + 1 - x) * sample(u, v) + (x - u) * sample(u + 1, v)) +
+            (y - v) *
+              ((u + 1 - x) * sample(u, v + 1) + (x - u) * sample(u + 1, v + 1));
+          const surface = skinSide(Math.round(x), Math.round(y));
+          if (
+            !Number.isFinite(z) ||
+            surface < 42 ||
+            Math.abs(z - surface) > (k ? 6 : 1.6)
+          )
+            break;
+          const point = new Vector3(
+            side * (z + lift * arc - 0.14),
+            y - 44,
+            x - 40,
+          )
+            .divideScalar(scale)
+            .add(eye);
+          if (k && point.distanceTo(path[k - 1]) > 0.004) break;
+          path.push(point);
+        }
+        if (path.length === 9) paths.push(path);
+      }
     }
   }
   return paths;

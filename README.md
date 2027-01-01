@@ -201,3 +201,5 @@ Pour vérifier les cinq personnages, lancer `node tools/dermis.js`. Avec Vite su
 blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- /tmp/Skin.glb /tmp/Skin.blend
 blender -b /tmp/Skin.blend -t 4 --python-exit-code 1 -P tools/validate_skin.py -P tools/validate_scene.py
 ```
+
+Pour la coupe courte plaquée `short04`, le réglage de la ligne des cheveux agit aussi sur les tempes et les favoris. Deux projections latérales repèrent la limite entre la peau et la coiffure après sculpture. Les nouvelles mèches suivent le crâne et sont converties en courbes dans Blender. Le test `node tools/guides.js` contrôle les deux côtés sur les cinq morphologies.

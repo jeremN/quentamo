@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { base } from "../presets.js";
+import { base, presets } from "../presets.js";
 import { initialize } from "../engine.js";
 globalThis.fetch = async (f) =>
   new Response(await readFile("public/" + f), {
@@ -96,4 +96,34 @@ for (const hair of ["ponytail01", "braid01"]) {
 for (const name of ["Brows", "Lashes"]) {
   const mat = subject.group.getObjectByName(name).material;
   assert(mat.transparent && !mat.depthWrite && mat.alphaTest < 0.02);
+}
+
+// Forehead roots begin above eye level. Test side guides below that line on
+// both temples, using each character's own interocular distance as the scale.
+for (const preset of presets) {
+  const model = await build({
+    ...preset,
+    hair: "short04",
+    hairline: 64,
+    fibres: 65,
+  });
+  const fibres = model.group.getObjectByName("Fibres");
+  const { guides, hairline } = fibres.userData;
+  const eye = model.rig["eye.L"].origin;
+  const pos = fibres.geometry.attributes.position;
+  const sides = [0, 0];
+  for (let i = (guides - hairline) * 18; i < pos.count; i += 18) {
+    const point = new T.Vector3().fromBufferAttribute(pos, i);
+    if (point.y > eye.y + 0.3 * eye.x) continue;
+    assert(Math.abs(point.x) > 1.3 * eye.x);
+    sides[point.x > 0 ? 1 : 0]++;
+    for (let j = 2; j < 18; j += 2) {
+      const next = new T.Vector3().fromBufferAttribute(pos, i + j);
+      assert(next.distanceTo(point) < 0.0044);
+      point.copy(next);
+    }
+  }
+  console.log(preset.name, "sideburn guides", sides);
+  assert(sides.every((n) => n > 10));
+  model.dispose();
 }
