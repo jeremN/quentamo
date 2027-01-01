@@ -125,6 +125,8 @@ const panels = {
         "Iris",
         { green: "Green", brown: "Brown", deepblue: "Blue", grey: "Grey" },
       ],
+      ["pupil", "Pupil size", 0, 100],
+      ["limbus", "Limbal ring", 0, 100],
     ],
     [
       "Hair",

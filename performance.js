@@ -16,6 +16,9 @@ export const defaults = {
   lipPress: 0,
   gazeX: 0,
   gazeY: 0,
+  pupil: 37,
+  limbus: 48,
+  lidFollow: 68,
   stride: 0,
   knee: 0,
   grip: 0,
@@ -42,6 +45,7 @@ export const expressionRows = [
     ["wide", "Eyes wide", 0, 100],
     ["gazeX", "Look across"],
     ["gazeY", "Look up"],
+    ["lidFollow", "Lid follow", 0, 100],
   ],
   [
     "Mouth",
@@ -167,6 +171,12 @@ function legSolver(rig, suffix) {
     return [thigh - upper, angle + upper - lower];
   };
 }
+// Faster closing phase followed by a slower, smooth release.
+function blinkPulse(dt) {
+  return (
+    1 - T.MathUtils.smoothstep(Math.abs(dt), 0.013, dt < 0 ? 0.084 : 0.149)
+  );
+}
 export function performer(group, rig, p, wasm) {
   const legs = { L: legSolver(rig, ".L"), R: legSolver(rig, ".R") };
   const solve = muscleSolver(wasm, legs);
@@ -188,15 +198,20 @@ export function performer(group, rig, p, wasm) {
       wave = running && settings.motion === "Wave";
     const step = walk ? Math.sin(phase * 4) : 0;
     const blink = running
-      ? Math.max(
-          0,
-          1 - Math.abs(t - 1.42) / 0.1,
-          1 - Math.abs(t - 3.63) / 0.095,
-        )
+      ? Math.max(0, blinkPulse(t - 1.42), blinkPulse(t - 3.63))
       : 0;
     const values = { ...settings };
     for (const side of ["Left", "Right"])
       values["blink" + side] = Math.max(settings["blink" + side], blink * 100);
+    const follow = (settings.gazeY * settings.lidFollow) / 100;
+    for (const side of ["Left", "Right"]) {
+      const key = "blink" + side;
+      values[key] += Math.max(0, -follow) * 0.24 * (1 - values[key] / 100);
+    }
+    const open = 1 - Math.max(values.blinkLeft, values.blinkRight) / 100;
+    values.wide =
+      Math.min(100, settings.wide + Math.max(0, follow) * 0.42) * open;
+    values.squint *= open;
     values.Hem = running
       ? (springs[settings.motion](t) - 0.5) * settings.secondary
       : 0;

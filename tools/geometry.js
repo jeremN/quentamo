@@ -98,3 +98,26 @@ for (const name of ["Skin", "Outfit"]) {
   assert.equal(get("QuadsR"), 0);
 }
 console.log("Bilateral muscle activation, seeking and bypass verified");
+const actor = flexed.group.getObjectByName("Skin");
+const weight = (k) =>
+  actor.morphTargetInfluences[actor.morphTargetDictionary[k]];
+const portrait = {
+  ...presets[0],
+  motion: "Idle",
+  lidFollow: 100,
+  wide: 0,
+  blinkLeft: 0,
+  blinkRight: 0,
+};
+flexed.pose({ ...portrait, gazeY: 100 });
+assert(Math.abs(weight("wide") - 0.42) < 1e-6);
+flexed.pose({ ...portrait, gazeY: -100 });
+assert(Math.abs(weight("blinkLeft") - 0.24) < 1e-6);
+flexed.pose({ ...portrait, gazeY: 100 }, 1.42);
+assert.equal(weight("wide"), 0);
+assert.equal(weight("blinkRight"), 1);
+flexed.pose(portrait, 1.36);
+const closing = weight("blinkLeft");
+flexed.pose(portrait, 1.48);
+assert(weight("blinkLeft") > closing);
+console.log("Lid follow and asymmetric blink timing passed");

@@ -163,6 +163,10 @@ for name,pos,energy,color,size in [('Key',(-1,-1.3,2.4),65,(1,.84,.72),1.0),('Fi
     light=bpy.data.lights.new(name,'AREA')
     light.energy,light.color,light.size=energy,color,size
     place(light,pos)
+# Small catchlight near the lens for the wet corneal surface.
+catch=bpy.data.lights.new("Eye light","AREA")
+catch.energy,catch.size=1.6,.105
+place(catch,(-.23,-.76,eye.z+.18))
 wide=place(bpy.data.cameras.new('Full body'),(.65,-3.85,1.17))
 wide.rotation_euler=(Vector((0,0,eye.z*.55))-wide.location).to_track_quat('-Z','Y').to_euler()
 wide.data.lens=53

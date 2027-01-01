@@ -43,12 +43,12 @@ export function cornea() {
     name: "Cornea",
     color: "#10151a",
     transparent: true,
-    opacity: 0.115,
+    opacity: 0.19,
     depthWrite: false,
     roughness: 0.105,
     ior: 1.376,
     envMap: softBoxes(),
-    envMapIntensity: 1.8,
+    envMapIntensity: 3.4,
   });
 }
 
@@ -72,4 +72,68 @@ export async function complexion(skin, p, load) {
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
+}
+
+// Preserve the original sclera and capillaries. Radially remap the annulus
+// between pupil and limbus so dilation never stretches the outer iris.
+export function irisMap(source, p) {
+  if (!source.image) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(source.image, 0, 0, 1024, 1024);
+  const im = ctx.getImageData(0, 0, 1024, 1024),
+    original = im.data.slice();
+  const pupil = 0.19 + p.pupil * 0.0038,
+    limbus = p.limbus / 100;
+  for (const [cx, cy] of [
+    [298, 726],
+    [726, 298],
+  ]) {
+    for (let y = -122; y <= 122; y++)
+      for (let x = -122; x <= 122; x++) {
+        const r = Math.hypot(x, y) / 119;
+        if (r >= 1.02) continue;
+        const t = Math.max(0, (r - pupil) / (1 - pupil));
+        const theta =
+          Math.atan2(y, x) +
+          0.013 * Math.sin(16 * t + Math.sin(7 * Math.atan2(y, x)));
+        const rr = 119 * (0.341 + 0.659 * t);
+        const i = 4 * ((cy + y) * 1024 + cx + x),
+          j =
+            4 *
+            ((cy + Math.round(rr * Math.sin(theta))) * 1024 +
+              cx +
+              Math.round(rr * Math.cos(theta)));
+        const fibres =
+          0.14 * Math.sin(129 * theta + 3 * t) +
+          0.12 * Math.cos(207 * theta - 2 * t) +
+          0.1 * Math.sin(63 * theta + Math.sin(theta * 23));
+        const ring = Math.exp(
+          -(((t - 0.22 - 0.055 * Math.sin(21 * theta)) / 0.055) ** 2),
+        );
+        const shade =
+          (1.15 + fibres + 0.2 * ring) *
+          (1 - limbus * T.MathUtils.smoothstep(r, 0.8, 0.98));
+        const blend = T.MathUtils.smoothstep(r, pupil - 0.012, pupil + 0.012);
+        for (let c = 0; c < 3; c++) {
+          const value = T.MathUtils.lerp(
+            5 + c * 2,
+            original[j + c] * shade,
+            blend,
+          );
+          im.data[i + c] = T.MathUtils.lerp(
+            value,
+            original[i + c],
+            T.MathUtils.smoothstep(r, 0.965, 1.02),
+          );
+        }
+      }
+  }
+  ctx.putImageData(im, 0, 0);
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.name = "Iris";
+  return tex;
 }
