@@ -14,6 +14,8 @@ export function muscleShapes(g, rig, skeleton, p, cloth) {
   const targets = (g.morphAttributes.position ??= []);
   g.morphTargetsRelative = true;
   const point = new T.Vector3(),
+    normal = new T.Vector3(),
+    tangent = new T.Vector3(),
     radial = new T.Vector3();
   for (const side of ["L", "R"])
     for (const [name, [start, end, front, peak, size]] of Object.entries(
@@ -49,10 +51,21 @@ export function muscleShapes(g, rig, skeleton, p, cloth) {
         const envelope =
           Math.sin(t * Math.PI) * Math.exp(-((t - peak) ** 2) / 0.079);
         const bulge = strength * influence * facing * envelope;
-        // Move the belly toward its origin while the tendon ends remain fixed.
+        // Tangential transport towards the muscle belly fades at the tendons.
+        // Project the limb direction into the local tangent plane so the extra
+        // motion moves texture landmarks without inflating the surface.
+        normal.fromBufferAttribute(g.attributes.normal, i).normalize();
+        tangent.copy(axis).addScaledVector(normal, -axis.dot(normal));
+        const slide =
+          Math.tanh((peak - t) * 7) *
+          bulge *
+          p.glide *
+          0.0065 *
+          (cloth ? 0.28 : 1);
         radial
           .multiplyScalar(bulge * (cloth ? 1.06 : 1))
           .addScaledVector(axis, -0.28 * bulge)
+          .addScaledVector(tangent, slide)
           .toArray(out, 3 * i);
       }
       const shape = new T.BufferAttribute(out, 3);

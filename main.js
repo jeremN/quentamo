@@ -102,6 +102,7 @@ const panels = {
       ["age", "Maturity", 0, 100],
       ["mass", "Body mass", -70, 75],
       ["muscle", "Muscle", 0, 85],
+      ["glide", "Skin glide", 0, 100],
       ["shoulder", "Torso taper", -75, 75],
     ],
     ...bodyAnatomy,

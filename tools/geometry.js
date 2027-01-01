@@ -154,3 +154,26 @@ flexed.pose({ ...portrait, folds: 0, squint: 100, browsUp: 100 });
 assert.equal(weight("foreheadFold"), 0);
 assert.equal(weight("crowFeet"), 0);
 console.log("Facial action controls and fold bypass passed");
+const still = await build({ ...presets[0], glide: 0 });
+for (const label of ["Skin", "Outfit"]) {
+  const target = (m) => {
+    const a = m.group.getObjectByName(label);
+    return a.geometry.morphAttributes.position[a.morphTargetDictionary.BicepsL];
+  };
+  const a = target(flexed),
+    b = target(still),
+    n = flexed.group.getObjectByName(label).geometry.attributes.normal;
+  let max = 0;
+  for (let i = 0; i < a.count; i++) {
+    const delta = new T.Vector3()
+      .fromBufferAttribute(a, i)
+      .sub(new T.Vector3().fromBufferAttribute(b, i));
+    max = Math.max(max, delta.length());
+    assert(
+      Math.abs(delta.dot(new T.Vector3().fromBufferAttribute(n, i))) < 1e-7,
+    );
+  }
+  assert(max > 0.00005 && max < 0.01);
+  console.log(label, "peak tangential displacement (mm)", max * 1000);
+}
+still.dispose();

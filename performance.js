@@ -31,6 +31,7 @@ export const defaults = {
   motion: "Idle",
   secondary: 70,
   effort: 12,
+  glide: 64,
   response: 88,
   fibres: 65,
   hairline: 64,
