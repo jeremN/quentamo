@@ -36,6 +36,14 @@ Ouvrir l'adresse locale affichée. Pour produire une version statique, utiliser 
 
 ## Portrait et mouvement
 
+Dans le studio, ouvrir `/?preset=portrait` ou `/?preset=braid`. La page `/portrait.html` compare les rendus Cycles à focale fixe. La première image provient du profil naturel au commit 7270e77. La seconde combine la nouvelle expression, les cartes 4K, les changements optiques et la transparence des sourcils et des cils.
+
+| Avant | Portrait expressif |
+| --- | --- |
+| ![Avant](public/eyes-before.png) | ![Portrait](public/eyes-after.png) |
+
+Pour reproduire le cadrage avec une scène convertie, lancer `blender -b portrait.blend -t 4 --python-exit-code 1 -P tools/closeup.py -- portrait.png`.
+
 Charger [le profil portrait](public/portrait.json) ou [la tresse animée](public/braid.json) avec le bouton dossier. Les anciens profils héritent des paramètres par défaut pour les nouveaux réglages.
 
 - **Look → Complexion**. Pupil size et Limbal ring agissent sur les deux yeux. La texture générée de 1024 × 1024 est incluse dans le GLB. La pupille garde sa taille pendant le clip.

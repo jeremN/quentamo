@@ -314,6 +314,7 @@ export async function initialize() {
         g.setAttribute("color", new T.BufferAttribute(colors, 3));
       }
       const mask = ["Brows", "Hair", "Lashes"].includes(label);
+      const fine = label === "Brows" || label === "Lashes";
       const mat =
         label === "Cornea"
           ? cornea()
@@ -338,11 +339,15 @@ export async function initialize() {
                       ? 0.74
                       : 0.83,
               side: id === "skin" ? T.FrontSide : T.DoubleSide,
-              alphaTest: label === "Eyes" ? 0.5 : mask ? 0.21 : 0,
-              alphaToCoverage: mask,
+              transparent: fine,
+              depthWrite: !fine,
+              alphaTest:
+                label === "Eyes" ? 0.5 : fine ? 0.015 : mask ? 0.21 : 0,
+              alphaToCoverage: mask && !fine,
             });
       const mesh = new T.SkinnedMesh(g, mat);
       mesh.name = label;
+      if (fine) mesh.renderOrder = 2;
       mesh.castShadow = ![
         "Brows",
         "Eyes",

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quentamo · Regard et expressions</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15161d;color:#f9f8ff;font:16px/1.5 system-ui,sans-serif}
+main{width:min(94vw,1150px);margin:auto;padding:5vh 0}
+a{color:#c3b2ff;text-underline-offset:4px}
+h1{font-size:clamp(22px,4vw,36px);font-weight:550;margin:16px 0}
+p{color:#c6c5d0;margin:16px 0}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+figure{margin:0;min-width:0}
+img{border-radius:14px;display:block;width:100%}
+figcaption{margin-bottom:8px}
+nav{display:flex;flex-wrap:wrap;gap:18px}
+@media(max-width:640px){section{grid-template-columns:1fr}}
+</style>
+<main>
+<nav><a href="./?preset=portrait">Modifier le portrait</a><a href="./?preset=braid">Essayer la tresse</a></nav>
+<h1>Regard et expressions · Silas</h1>
+<section>
+<figure><figcaption>Avant · profil naturel</figcaption><a href="eyes-before.png"><img src="eyes-before.png" alt="Visage au repos, version précédente"></a></figure>
+<figure><figcaption>Après · portrait expressif</figcaption><a href="eyes-after.png"><img src="eyes-after.png" alt="Iris retravaillés, joue et sourcil relevés"></a></figure>
+</section>
+<p>Même personnage et même caméra sous Blender Cycles, 48 échantillons par pixel. Le second rendu combine une nouvelle expression, un reflet supplémentaire dans les yeux, des iris procéduraux et des cartes de peau 4K. Cliquez sur un portrait pour l’agrandir.</p>
+<nav><a href="portrait.json" download>Profil portrait</a><a href="braid.json" download>Profil tresse</a><a href="hairline.html">Implantation des cheveux</a></nav>
+</main></html>

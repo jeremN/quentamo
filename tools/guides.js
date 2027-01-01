@@ -93,3 +93,7 @@ for (const hair of ["ponytail01", "braid01"]) {
   console.log(hair, "swing loop, attachment and bypass passed");
   model.dispose();
 }
+for (const name of ["Brows", "Lashes"]) {
+  const mat = subject.group.getObjectByName(name).material;
+  assert(mat.transparent && !mat.depthWrite && mat.alphaTest < 0.02);
+}
