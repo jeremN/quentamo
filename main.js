@@ -131,7 +131,6 @@ const panels = {
       ["translucency", "Ear transmission", 0, 100],
       ["perfusion", "Blood tint", 0, 100],
       ["flush", "Cheek warmth", 0, 100],
-      ["stubble", "Beard shadow", 0, 100],
       ["freckles", "Freckles", 0, 100],
       [
         "iris",
@@ -140,6 +139,14 @@ const panels = {
       ],
       ["pupil", "Pupil size", 0, 100],
       ["limbus", "Limbal ring", 0, 100],
+    ],
+    [
+      "Facial hair",
+      ["beard", "Beard density", 0, 100],
+      ["moustache", "Moustache", 0, 100],
+      ["beardLength", "Length", 0, 100],
+      ["beardTint", "Beard tint", "color"],
+      ["stubble", "Beard shadow", 0, 100],
     ],
     [
       "Hair",
@@ -158,7 +165,7 @@ const panels = {
       ],
       ["brows", "Eyebrows", { eyebrow001: "Classic", eyebrow005: "Arched" }],
       ["hairTint", "Hair tint", "color"],
-      ["strandSheen","Fibre sheen",0,100],
+      ["strandSheen", "Fibre sheen", 0, 100],
       ["fibres", "Strand density", 0, 100],
       ["hairline", "Hairline · Swept", 0, 100],
       ["volume", "Lift", 0, 100],
@@ -743,6 +750,7 @@ async function start() {
       "mouth",
       "expression",
       "backlight",
+      "beard",
     ].includes(preset)
   ) {
     const response = await fetch("./" + preset + ".json");

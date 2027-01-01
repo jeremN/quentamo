@@ -1,3 +1,4 @@
+import { follicles, growBeard } from "./beard.js";
 import { tissueRegions, tissueProfile } from "./dermis.js";
 import { expressionRelief } from "./wrinkles.js";
 import { separateJaw, lipField, oralColors } from "./mouth.js";
@@ -54,6 +55,7 @@ export async function initialize() {
   ]);
   const wasm = mod.instance.exports,
     n = db.count * 3;
+  let beardField;
   const tissue = tissueRegions(new Float32Array(bytes, 0, n), db.parts.skin);
   db.layers.forEach((key, i) => {
     const ptr = wasm.add_layer(n);
@@ -399,6 +401,16 @@ export async function initialize() {
         if (fibres) group.add(fibres);
       }
     });
+    if (p.beard || p.moustache) {
+      beardField ??= follicles(new Float32Array(bytes, 0, n), db.parts.skin);
+      const beard = growBeard(
+        group.getObjectByName("Skin"),
+        beardField,
+        p,
+        rig,
+      );
+      if (beard) group.add(beard);
+    }
     tailShapes(group, rig, p);
     const { syncFolds, setLighting } = expressionRelief(
       group.getObjectByName("Skin"),
