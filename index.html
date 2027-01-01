@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <title>Forma — Character Studio</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="30" height="32" viewBox="0 0 30 32" fill="#b3a0ff">
+          <path
+            d="M1 8 15 1 29 8 15 15ZM1 12 15 19 29 12V18L15 25 1 18ZM1 22 12 27.5V32L1 26.5Z"
+          /></svg
+        >Forma
+      </div>
+      <span class="divider"></span><span class="sub">Character Studio</span>
+      <div class="grow"></div>
+      <button id="undo" title="Undo">[Undo2]</button
+      ><button id="redo" title="Redo">[Redo2]</button
+      ><span class="divider"></span
+      ><button id="open" title="Load saved character">[FolderOpen]</button
+      ><input id="file" type="file" accept=".json" hidden /><button id="save">
+        [Save]<b>Save</b></button
+      ><button id="export" class="primary">[Download] Export</button>
+    </header>
+    <main>
+      <nav>
+        <small>Presets</small>
+        <div id="presets"></div>
+        <button id="random" title="Generate variation">[Dices]</button>
+      </nav>
+      <section id="stage">
+        <div class="top tools">
+          <button id="face">[ScanFace] Portrait</button
+          ><button id="body">[PersonStanding] Body</button>
+        </div>
+        <div class="side tools">
+          <button id="resetCam" title="Reset camera">[Focus]</button
+          ><button id="wire" title="Wireframe">[Box]</button
+          ><button id="bones" title="Skeleton">[Bone]</button
+          ><button id="light" title="Change lighting">[SunMedium]</button>
+        </div>
+        <div id="status">Preparing studio…</div>
+        <div id="compare">
+          <img alt="Pinned reference" /><span>Reference</span>
+        </div>
+        <div class="bottom">
+          <button id="pin">[Columns2] <b>Pin reference</b></button
+          ><span class="help"
+            >[Mouse] Drag to orbit &nbsp; · &nbsp; Scroll to zoom</span
+          ><button id="play">[Play] Idle</button>
+        </div>
+      </section>
+      <aside>
+        <div class="title">
+          <div>
+            <small>Character</small>
+            <h1 id="name"></h1>
+          </div>
+          <button title="Reset character" id="reset">[RotateCcw]</button>
+        </div>
+        <div id="tabs"></div>
+        <div id="fields"></div>
+        <footer>
+          <i></i><span id="gpu">Renderer</span><span class="grow"></span>163
+          bones
+        </footer>
+      </aside>
+    </main>
+    <dialog>
+      <h2>Export character</h2>
+      <p>
+        Binary glTF with embedded textures and a weighted skeleton. In Blender,
+        choose File → Import → glTF 2.0.
+      </p>
+      <label
+        ><input id="anim" type="checkbox" checked /> Include 4-second idle with
+        current pose</label
+      >
+      <p>Without animation, the rig opens in its rest pose.</p>
+      <div class="row">
+        <button id="cancel">Cancel</button
+        ><button class="primary" id="download">[Download] Download GLB</button>
+      </div>
+    </dialog>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
