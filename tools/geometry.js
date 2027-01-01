@@ -88,6 +88,20 @@ for (const name of ["Skin", "Outfit"]) {
       );
     }
   }
+  const curl = { ...state, motion: "Curl", bend: 0, grip: 0 };
+  flexed.pose(curl, 0);
+  const initial = mesh.morphTargetInfluences.slice();
+  flexed.pose(curl, 2);
+  for (const key of ["Biceps", "Forearm", "Elbow"])
+    for (const side of ["L", "R"])
+      assert(
+        get(key + side) >
+          initial[mesh.morphTargetDictionary[key + side]] +
+            (key === "Elbow" ? 0.2 : 0.4),
+        name + key + side + " " + get(key + side),
+      );
+  flexed.pose(curl, 4);
+  assert.deepEqual(initial, mesh.morphTargetInfluences);
   const walk = { ...state, motion: "Walk" };
   flexed.pose(walk, 0.365);
   const weights = mesh.morphTargetInfluences.slice();

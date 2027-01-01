@@ -22,6 +22,7 @@ import {
   LayoutGrid,
   ScanFace,
   PersonStanding,
+  BicepsFlexed,
   Focus,
   Box,
   Bone,
@@ -44,6 +45,7 @@ const icons = {
   LayoutGrid,
   ScanFace,
   PersonStanding,
+  BicepsFlexed,
   Focus,
   Box,
   Bone,
@@ -192,7 +194,16 @@ const panels = {
   Pose: [
     [
       "Performance",
-      ["motion", "Clip", { Idle: "Idle", Walk: "Walk in place", Wave: "Wave" }],
+      [
+        "motion",
+        "Clip",
+        {
+          Idle: "Idle",
+          Walk: "Walk in place",
+          Wave: "Wave",
+          Curl: "Biceps curl",
+        },
+      ],
       ["secondary", "Hem motion", 0, 100],
       ["effort", "Muscle tension", 0, 100],
       ["jointVolume", "Joint volume", 0, 100],
@@ -288,7 +299,8 @@ for (const k in panels) {
     fields();
     $("fields").scrollTop = 0;
     if (k === "Act" && !isDetail(view)) setView("face");
-    if (k === "Pose") setView("body");
+    if (k === "Pose" && view !== "flexView")
+      setView(p.motion === "Curl" ? "flexView" : "body");
     if (k === "Body" || (k === "Face" && !isDetail(view)))
       setView(k.toLowerCase());
   };
@@ -394,7 +406,7 @@ function fields() {
           dirty = true;
           if (k === "motion") {
             playLabel();
-            setView("body");
+            setView(p.motion === "Curl" ? "flexView" : "body");
             clock = 0;
             startTime = performance.now();
           }
@@ -476,7 +488,7 @@ function detailFocus() {
 }
 function setView(v) {
   view = v;
-  for (const k of ["face", "eyes", "lipsView", "body", "rear"])
+  for (const k of ["face", "eyes", "lipsView", "body", "rear", "flexView"])
     $(k).classList.toggle("active", k === v);
   if (!current) return;
   frameLight();
@@ -492,6 +504,24 @@ function setView(v) {
           0,
           0,
           (v === "eyes" ? 0.205 : 0.158) * Math.max(1, 1.42 / camera.aspect),
+        ),
+      );
+    controls.update();
+    dirty = true;
+    return;
+  }
+  if (v === "flexView") {
+    const scale = p.height / 182;
+    controls.target.set(
+      0,
+      current.rig["upperarm01.L"].origin.y - 0.095 * scale,
+      0.08 * scale,
+    );
+    camera.position
+      .copy(controls.target)
+      .add(
+        new T.Vector3(1, 0.14, 2.1).multiplyScalar(
+          scale * Math.max(1, 1.15 / camera.aspect),
         ),
       );
     controls.update();
@@ -527,7 +557,7 @@ function setView(v) {
   controls.update();
   dirty = true;
 }
-for (const v of ["face", "eyes", "lipsView", "body", "rear"])
+for (const v of ["face", "eyes", "lipsView", "body", "rear", "flexView"])
   $(v).onclick = () => setView(v);
 $("resetCam").onclick = () => setView(view);
 $("wire").onclick = () => {
@@ -752,12 +782,19 @@ async function start() {
       "expression",
       "backlight",
       "beard",
+      "flex",
     ].includes(preset)
   ) {
     const response = await fetch("./" + preset + ".json");
     if (!response.ok) throw new Error("Cannot load preset");
     p = { ...base, ...(await response.json()) };
     history = [p];
+    if (preset === "flex") {
+      view = "flexView";
+      tab = "Pose";
+      clock = 2;
+      scrubbing = true;
+    }
     fields();
   }
   if (

@@ -88,11 +88,19 @@ export function angles(p, s, time, leg) {
   const [hip, knee] = walk
     ? leg(swing * 0.212 * scale, lift, (0.012 + 0.033 * swing ** 2) * scale)
     : [p.stride * 0.005 * s, p.knee * 0.01];
-  const bend = p.bend * 0.014 + (walk ? 0.13 * (1 + swing) : 0);
+  const curl =
+    time !== null && p.motion === "Curl"
+      ? Math.sin((Math.PI * time) / 4) ** 2
+      : 0;
+  const bend =
+    T.MathUtils.lerp(p.bend * 0.014, 1.52, curl) +
+    (walk ? 0.13 * (1 + swing) : 0);
   const flex = bend * (1 - greeting),
     roll = greeting * (1.17 + 0.27 * Math.sin(phase * 2));
   return {
     hip,
+    curling: time !== null && p.motion === "Curl",
+    grip: T.MathUtils.lerp(p.grip, Math.max(p.grip, 72), curl),
     knee,
     bend,
     greeting,
@@ -102,30 +110,51 @@ export function angles(p, s, time, leg) {
     load: walk ? Math.max(0, -s * Math.cos(phase)) : 0,
   };
 }
-function excitation(p, state) {
+// Estimate the radial insertion at 18% of the forearm. The bind pose
+// already bends the arm, so measure shortening against its actual length.
+function insertionPath(rig, side, axis) {
+  const origin = (name) => rig[name + "." + side].origin;
+  const upper = origin("lowerarm01").clone().sub(origin("upperarm01"));
+  const insertion = origin("wrist")
+    .clone()
+    .sub(origin("lowerarm01"))
+    .multiplyScalar(0.18);
+  const rest = upper.clone().add(insertion).length();
+  const rotation = new T.Euler(),
+    rotated = new T.Vector3();
+  return (flex, roll, curling) => {
+    if (curling) rotated.copy(insertion).applyAxisAngle(axis, flex);
+    else rotated.copy(insertion).applyEuler(rotation.set(-flex, 0, -roll));
+    return Math.max(0, 1 - rotated.add(upper).length() / rest);
+  };
+}
+function excitation(p, state, path) {
   const { flex, roll, knee, hip, load, greeting } = state;
-  // Shortening of the line from shoulder to radial insertion as the elbow folds.
   const cosine = Math.cos(flex) * Math.cos(roll);
-  const shortening = 1 - Math.sqrt(1 + 0.18 ** 2 + 2 * 0.18 * cosine) / 1.18;
+  const shortening = path(flex, roll, state.curling);
   const effort = p.effort * 0.01;
   return [
     shortening * 5.4 + effort * 0.56,
     effort * (0.32 + 0.46 * cosine) + 0.27 * greeting,
-    p.grip * 0.0078 + shortening * 1.6 + effort * 0.36,
+    state.grip * 0.0078 + shortening * 1.6 + effort * 0.36,
     load * 0.62 + knee * 0.21 + effort * 0.56,
     knee * 0.81 + Math.max(0, hip) * 0.6 + effort * 0.27,
     load * 0.48 + Math.max(0, hip + knee) * 0.69 + effort * 0.28,
   ].map((x) => T.MathUtils.clamp(x, 0, 1));
 }
 // Cache one periodic solve per side and pose. No integration during scrubbing.
-export function muscleSolver(wasm, legs) {
+export function muscleSolver(wasm, legs, rig, joints) {
+  const paths = {
+    L: insertionPath(rig, "L", joints.AxisL),
+    R: insertionPath(rig, "R", joints.AxisR),
+  };
   const loops = new Map();
   return (p, s, t, values) => {
     const side = s === 1 ? "L" : "R",
       leg = legs[side];
     let output;
     if (t === null)
-      output = excitation(p, angles(p, s, null, leg)).map(
+      output = excitation(p, angles(p, s, null, leg), paths[side]).map(
         (a) => ((1 - 0.28 * a) ** -0.5 - 1) / (0.72 ** -0.5 - 1),
       );
     else {
@@ -140,7 +169,7 @@ export function muscleSolver(wasm, legs) {
       ].join("/");
       if (loops.get(key)?.signature !== signature) {
         const drives = Array.from({ length: 480 }, (_, i) =>
-          excitation(p, angles(p, s, i / 120, leg)),
+          excitation(p, angles(p, s, i / 120, leg), paths[side]),
         );
         const curves = muscleNames.map((_, j) => {
           const input = new Float32Array(

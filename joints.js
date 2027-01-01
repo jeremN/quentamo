@@ -1,4 +1,4 @@
-import { BufferAttribute, Vector3, MathUtils, Euler } from "three";
+import { BufferAttribute, Vector3, MathUtils, Quaternion } from "three";
 
 const V = Vector3;
 const joints = [
@@ -18,7 +18,7 @@ function volume(vertices, faces) {
   return sum / 6;
 }
 
-function calibrate(samples, idx, angle, roll) {
+function calibrate(samples, idx, angle, axis) {
   const remap = new Map(samples.map((v, i) => [v.id, i])),
     faces = [];
   for (let i = 0; i < idx.length; i += 3) {
@@ -35,13 +35,9 @@ function calibrate(samples, idx, angle, roll) {
   const positions = samples.map(() => new V());
   const weights = [0];
   for (let k = 1; k <= 5; k++) {
-    const rotation = new Euler(
-      roll ? 0 : (angle * k) / 5,
-      0,
-      roll ? (-angle * k) / 5 : 0,
-    );
+    const rotation = new Quaternion().setFromAxisAngle(axis, (angle * k) / 5);
     const transform = (v, w) =>
-      v.clone().lerp(v.clone().applyEuler(rotation), w);
+      v.clone().lerp(v.clone().applyQuaternion(rotation), w);
     const bent = samples.map((s) => transform(s.p, s.w));
     const delta = samples.map((s) => transform(s.d, s.w));
     let low = 0,
@@ -130,9 +126,19 @@ export function jointShapes(g, rig, skeleton, skinIndices, curves, glide) {
       }
       const key = name + side;
       if (skinIndices) {
-        curves[key] = calibrate(samples, skinIndices, angle, false);
-        if (name === "Elbow")
-          curves["Roll" + side] = calibrate(samples, skinIndices, 1.48, true);
+        curves[key] = calibrate(samples, skinIndices, angle, new V(1, 0, 0));
+        if (name === "Elbow") {
+          const hinge = proximal.clone().cross(distal);
+          if (hinge.lengthSq() < 1e-6) hinge.set(-1, 0, 0);
+          curves["Axis" + side] = hinge.normalize();
+          curves["Curl" + side] = calibrate(samples, skinIndices, 1.52, hinge);
+          curves["Roll" + side] = calibrate(
+            samples,
+            skinIndices,
+            1.48,
+            new V(0, 0, -1),
+          );
+        }
       }
       const shape = new BufferAttribute(out, 3);
       shape.name = key;

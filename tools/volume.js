@@ -84,6 +84,20 @@ for (const p of presets) {
         assert(half >= raw - 1e-5 && half <= corrected + 1e-5);
         worst = Math.max(worst, Math.abs(corrected - 1));
       }
+      if (joint === "lowerarm01") {
+        const wrist = m.rig["wrist." + side].bone;
+        const shoulder = m.rig["upperarm01." + side].bone;
+        let previous = Infinity;
+        for (let i = 0; i <= 10; i++) {
+          m.pose({ ...settings, motion: "Curl", arms: 32 }, i / 5);
+          const distance = wrist
+            .getWorldPosition(new T.Vector3())
+            .distanceTo(shoulder.getWorldPosition(new T.Vector3()));
+          assert(distance < previous);
+          previous = distance;
+          worst = Math.max(worst, Math.abs(volume() / rest - 1));
+        }
+      }
       console.log(p.name, joint, side, raw.toFixed(4), worst.toFixed(4));
       assert(raw < 0.97 && worst < 0.01);
     }

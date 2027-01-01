@@ -211,12 +211,13 @@ function blinkPulse(dt) {
 }
 export function performer(group, rig, p, wasm, curves) {
   const legs = { L: legSolver(rig, ".L"), R: legSolver(rig, ".R") };
-  const solve = muscleSolver(wasm, legs);
+  const solve = muscleSolver(wasm, legs, rig, curves);
   const tail = tailSolver();
   const contacts = contactSolver(group, rig, p);
   const morphs = group.children.filter((x) => x.morphTargetInfluences?.length);
   const animated = new Set();
   const springs = {
+    Curl: spring((t) => 0.5 - 0.14 * Math.cos((t * Math.PI) / 2)),
     Idle: spring((t) => 0.5 + 0.11 * Math.sin((t * Math.PI) / 2)),
     Walk: spring((t) => 0.5 + 0.42 * Math.cos(t * Math.PI * 4)),
     Wave: spring((t) => 0.5 + 0.28 * Math.sin(t * Math.PI * 2)),
@@ -289,14 +290,18 @@ export function performer(group, rig, p, wasm, curves) {
     values.foreheadFold =
       lines *
       (values.browsUp + 0.35 * (values.browsOuterL + values.browsOuterR));
-    function rotate(name, x, y, z) {
+    function rotate(name, x, y, z, axis) {
       animated.add(name);
       const { bone, rest, parent } = rig[name],
         up = rig[parent].rot;
       bone.quaternion
         .copy(up)
         .invert()
-        .multiply(new T.Quaternion().setFromEuler(new T.Euler(x, y, z)))
+        .multiply(
+          axis
+            ? new T.Quaternion().setFromAxisAngle(axis, x)
+            : new T.Quaternion().setFromEuler(new T.Euler(x, y, z)),
+        )
         .multiply(up)
         .multiply(rest);
     }
@@ -315,16 +320,21 @@ export function performer(group, rig, p, wasm, curves) {
     for (const s of [-1, 1]) {
       const side = s === 1 ? "L" : "R",
         suffix = "." + side;
-      const { greeting, swing, hip, knee, flex, roll } = angles(
+      const { greeting, swing, hip, knee, flex, roll, grip } = angles(
         settings,
         s,
         running ? t : null,
         legs[side],
       );
       solve(settings, s, running ? t : null, values);
-      values["Elbow" + side] =
-        settings.jointVolume *
-        Math.min(1, curves["Elbow" + side](flex) + curves["Roll" + side](roll));
+      const curling = running && settings.motion === "Curl";
+      values["Elbow" + side] = curling
+        ? settings.jointVolume * curves["Curl" + side](flex)
+        : settings.jointVolume *
+          Math.min(
+            1,
+            curves["Elbow" + side](flex) + curves["Roll" + side](roll),
+          );
       values["Knee" + side] =
         settings.jointVolume * curves["Knee" + side](knee);
       rotate("upperleg01" + suffix, hip, 0, 0);
@@ -344,7 +354,13 @@ export function performer(group, rig, p, wasm, curves) {
         0,
         -s * arm - greeting * 1.35,
       );
-      rotate("lowerarm01" + suffix, -flex, 0, -roll);
+      rotate(
+        "lowerarm01" + suffix,
+        curling ? flex : -flex,
+        0,
+        -roll,
+        curling ? curves["Axis" + side] : null,
+      );
       rotate("wrist" + suffix, 0, 0, greeting * 0.22 * Math.cos(phase * 8));
 
       for (let finger = 2; finger <= 5; finger++)
@@ -353,7 +369,7 @@ export function performer(group, rig, p, wasm, curves) {
             "finger" + finger + "-" + joint + suffix,
             0,
             0,
-            -s * settings.grip * 0.01,
+            -s * grip * 0.01,
           );
     }
     for (const mesh of morphs)
