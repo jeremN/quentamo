@@ -1,3 +1,4 @@
+import { tissueRegions, tissueProfile } from "./dermis.js";
 import { expressionRelief } from "./wrinkles.js";
 import { separateJaw, lipField, oralColors } from "./mouth.js";
 import { shapeLids } from "./eyelids.js";
@@ -53,6 +54,7 @@ export async function initialize() {
   ]);
   const wasm = mod.instance.exports,
     n = db.count * 3;
+  const tissue = tissueRegions(new Float32Array(bytes, 0, n), db.parts.skin);
   db.layers.forEach((key, i) => {
     const ptr = wasm.add_layer(n);
     new Float32Array(wasm.memory.buffer, ptr, n).set(
@@ -286,6 +288,8 @@ export async function initialize() {
           id === "male_casualsuit05" || id === "male_elegantsuit01",
         );
       if (label === "Skin") {
+        const profile = tissueProfile(tissue, pos, normal, src, p);
+        g.setAttribute("dermis", profile);
         const colors = new Float32Array(src.length * 3);
         const amount = p.style / 100;
         const eye = rig["eye.L"].origin;
@@ -313,6 +317,10 @@ export async function initialize() {
             ],
             3 * i,
           );
+          const blood = profile.getZ(i);
+          colors[3 * i] *= 1 + 0.14 * blood;
+          colors[3 * i + 1] *= 1 - 0.32 * blood;
+          colors[3 * i + 2] *= 1 - 0.23 * blood;
           // Blend toward planar normals in the illustrated end of the range.
           if (amount > 0.25) {
             n.fromBufferAttribute(normal, i);
@@ -392,13 +400,17 @@ export async function initialize() {
       }
     });
     tailShapes(group, rig, p);
-    const syncFolds = expressionRelief(group.getObjectByName("Skin"), relief);
+    const { syncFolds, setLighting } = expressionRelief(
+      group.getObjectByName("Skin"),
+      relief,
+    );
     const { pose, clip, reset } = performer(group, rig, p, wasm);
     const [upperLip, lowerLip] = [474, 523].map((id) =>
       db.parts.skin.src.indexOf(id),
     );
     return {
       group,
+      setLighting,
       mouthFocus() {
         const skin = group.getObjectByName("Skin");
         return skin

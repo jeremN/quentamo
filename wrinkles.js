@@ -1,3 +1,4 @@
+import { tissueLight } from "./dermis.js";
 import { ShaderChunk, Vector4 } from "three";
 
 let tsl;
@@ -64,8 +65,11 @@ export function expressionRelief(skin, atlas) {
       ),
     );
   }
-  return () => {
-    for (let i = 0; i < 4; i++)
-      weights.setComponent(i, skin.morphTargetInfluences[indices[i]]);
+  return {
+    setLighting: tissueLight(skin, tsl),
+    syncFolds: () => {
+      for (let i = 0; i < 4; i++)
+        weights.setComponent(i, skin.morphTargetInfluences[indices[i]]);
+    },
   };
 }

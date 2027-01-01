@@ -127,6 +127,9 @@ const panels = {
       ["surfaceQuality", "Skin detail", { standard: "2K", portrait: "4K" }],
       ["pores", "Microrelief", 0, 100],
       ["gloss", "Skin sheen", 0, 100],
+      ["diffusion", "Skin diffusion", 0, 100],
+      ["translucency", "Ear transmission", 0, 100],
+      ["perfusion", "Blood tint", 0, 100],
       ["flush", "Cheek warmth", 0, 100],
       ["stubble", "Beard shadow", 0, 100],
       ["freckles", "Freckles", 0, 100],
@@ -585,6 +588,7 @@ function render() {
     .forEach((m) => {
       m.material.wireframe = wire;
     });
+  current.setLighting(key, rim, camera);
   renderer.render(scene, camera);
   dirty = false;
 }
@@ -730,9 +734,15 @@ async function start() {
   build = await core;
   const preset = new URLSearchParams(location.search).get("preset");
   if (
-    ["portrait", "braid", "natural", "eyes", "mouth", "expression"].includes(
-      preset,
-    )
+    [
+      "portrait",
+      "braid",
+      "natural",
+      "eyes",
+      "mouth",
+      "expression",
+      "backlight",
+    ].includes(preset)
   ) {
     const response = await fetch("./" + preset + ".json");
     if (!response.ok) throw new Error("Cannot load preset");
@@ -844,6 +854,7 @@ async function explore() {
     try {
       current.group.visible = helper.visible = false;
       scene.add(model.group);
+      model.setLighting(key, rim, camera2);
       renderer.render(scene, camera2);
       canvas
         .getContext("2d")
