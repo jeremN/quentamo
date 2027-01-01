@@ -144,6 +144,7 @@ const panels = {
       ["brows", "Eyebrows", { eyebrow001: "Classic", eyebrow005: "Arched" }],
       ["hairTint", "Hair tint", "color"],
       ["fibres", "Strand density", 0, 100],
+      ["hairline", "Hairline · Swept", 0, 100],
       ["volume", "Lift", 0, 100],
       ["flyaways", "Flyaways", 0, 100],
     ],
@@ -286,6 +287,7 @@ function fields() {
     div.innerHTML = "<h3>" + section + "</h3>";
     $("fields").append(div);
     for (const [k, label, min = -100, max = 100, left, right] of rows) {
+      if (k === "hairline" && p.hair !== "short04") continue;
       const row = document.createElement("div");
       div.append(row);
       if (Array.isArray(min)) {
@@ -365,7 +367,10 @@ function fields() {
           }
         } else update(k === "height");
       };
-      input.onchange = commit;
+      input.onchange = () => {
+        commit();
+        if (k === "hair") fields();
+      };
     }
   }
   if (tab === "Body") {

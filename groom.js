@@ -1,10 +1,12 @@
+import { fringe } from "./hairline.js";
 import * as T from "three";
 const V = T.Vector3;
-export function groom(hair, packed, settings, rig) {
+export function groom(hair, packed, settings, rig, skin) {
+  const roots = fringe(skin, hair, rig, settings);
   const a = hair.geometry.attributes,
     index = hair.geometry.index.array;
   const max = Math.floor(((packed.length / 27) * settings.fibres) / 100);
-  const count = max * 18,
+  const count = (max + roots.length) * 18,
     xyz = new Float32Array(count * 3),
     normals = new Float32Array(count * 3),
     uv = new Float32Array(count * 2),
@@ -112,6 +114,36 @@ export function groom(hair, packed, settings, rig) {
     }
     used += 18;
   }
+  const head = hair.skeleton.bones.indexOf(rig.head.bone);
+  for (const path of roots) {
+    const width = 0.000055 + random() * 0.000085;
+    const light = 2.1 + random() * 2.2;
+    for (let j = 0; j < 9; j++) {
+      const t = j / 8,
+        v = used + j * 2;
+      direction
+        .subVectors(path[Math.min(j + 1, 8)], path[Math.max(0, j - 1)])
+        .normalize();
+      normal.copy(path[j]).sub(center).normalize();
+      side.crossVectors(normal, direction).normalize();
+      for (let edge = 0; edge < 2; edge++) {
+        const i = v + edge;
+        scratch
+          .copy(path[j])
+          .addScaledVector(side, (edge ? 1 : -1) * width * (1 - 0.88 * t * t))
+          .toArray(xyz, i * 3);
+        normal.toArray(normals, i * 3);
+        // Sample the opaque interior of the short04 crown.
+        uv[i * 2] = 0.5;
+        uv[i * 2 + 1] = 0.87 - 0.13 * t;
+        colors.fill(light, i * 3, i * 3 + 3);
+        bones[i * 4] = head;
+        weights[i * 4] = 1;
+      }
+      if (j) faces.push(v - 2, v, v - 1, v, v + 1, v - 1);
+    }
+    used += 18;
+  }
   if (!used) return null;
   const g = new T.BufferGeometry();
   for (const [key, arr, size] of [
@@ -136,6 +168,7 @@ export function groom(hair, packed, settings, rig) {
   obj.name = "Fibres";
   obj.frustumCulled = false;
   obj.bind(hair.skeleton, new T.Matrix4());
+  obj.userData.hairline = roots.length;
   obj.userData.guides = used / 18;
   return obj;
 }

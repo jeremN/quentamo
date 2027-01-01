@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quentamo · Implantation des cheveux</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15161d;color:#f9f8ff;font:16px/1.5 system-ui,sans-serif}
+main{width:min(94vw,1060px);margin:auto;padding:5vh 0}
+a{color:#c3b2ff;text-underline-offset:4px}
+h1{font-size:clamp(22px,4vw,36px);font-weight:550;margin:16px 0}
+p{color:#c6c5d0;margin:16px 0}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+figure{margin:0;min-width:0}
+div{border-radius:14px;overflow:hidden;aspect-ratio:1.75}
+img{display:block;width:245%;transform:translate(-28%,-15%)}
+figcaption{margin-bottom:8px}
+@media(max-width:640px){section{grid-template-columns:1fr}}
+</style>
+<main>
+<a href="./">← Ouvrir le studio</a>
+<h1>Implantation des cheveux · Swept</h1>
+<section>
+<figure><figcaption>Avant</figcaption><div><a href="natural-before.png"><img src="natural-before.png" alt="Bordure initiale de la coupe Swept"></a></div></figure>
+<figure><figcaption>Avec les mèches de transition</figcaption><div><a href="natural.png"><img src="natural.png" alt="Mèches fines le long du front"></a></div></figure>
+</section>
+<p>Silas à 0 % de stylisation. Même caméra et même éclairage dans Blender Cycles, 32 échantillons par pixel. Cliquez sur un portrait pour le voir en entier.</p>
+<p>Chargez le <a href="natural.json" download>profil naturel</a> dans le studio. Dans Look → Hair, faites varier Hairline de 0 à 100. Le second rendu utilise 64.</p>
+</main></html>

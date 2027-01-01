@@ -24,6 +24,7 @@ export const defaults = {
   effort: 12,
   response: 88,
   fibres: 65,
+  hairline: 64,
   volume: 62,
   flyaways: 12,
   stubble: 0,

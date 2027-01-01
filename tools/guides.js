@@ -28,7 +28,25 @@ for (const hair of [
   else {
     const g = strands.geometry;
     const guides = strands.userData.guides;
-    console.log(hair, guides);
+    console.log(hair, guides, strands.userData.hairline);
+    const roots = strands.userData.hairline;
+    if (hair === "short04") {
+      assert(roots > 100);
+      const start = (guides - roots) * 18;
+      const head = body.skeleton.bones.indexOf(body.rig.head.bone);
+      for (let i = start; i < guides * 18; i++) {
+        assert.equal(g.attributes.skinIndex.getX(i), head);
+        assert.equal(g.attributes.skinWeight.getX(i), 1);
+      }
+      const plain = await build({ ...base, hair, hairline: 0 });
+      const original = plain.group.getObjectByName("Fibres");
+      assert.equal(original.userData.hairline, 0);
+      assert.deepEqual(
+        original.geometry.attributes.position.array,
+        g.attributes.position.array.subarray(0, start * 3),
+      );
+      plain.dispose();
+    } else assert.equal(roots, 0);
     assert(guides > 100);
     assert.equal(g.attributes.position.count, 18 * guides);
     assert.equal(g.index.count, 48 * guides);

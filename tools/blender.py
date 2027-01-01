@@ -203,6 +203,10 @@ if 'Fibres' in bpy.data.objects:
     curves.attributes['position'].data.foreach_set('vector',paths.astype(np.float32).ravel())
     radius=curves.attributes.new('radius','FLOAT','POINT')
     widths=rng.uniform(.000035,.000068,(count,children,1,1))*(1-.88*u**2)
+    # Finer, shorter transition strands along the swept hairline.
+    fringe=int(fibres.get("hairline",0))
+    if 0 < fringe <= count:
+        widths[-fringe:] *= .52
     radius.data.foreach_set('value',widths.astype(np.float32).ravel())
     strands=bpy.data.objects.new('Groom',curves)
     scene.collection.objects.link(strands)

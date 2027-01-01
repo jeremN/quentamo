@@ -348,7 +348,13 @@ export async function initialize() {
       mesh.frustumCulled = false;
       group.add(mesh);
       if (label === "Hair" && guides) {
-        const fibres = groom(mesh, guides, p, rig);
+        const fibres = groom(
+          mesh,
+          guides,
+          p,
+          rig,
+          group.getObjectByName("Skin"),
+        );
         if (fibres) group.add(fibres);
       }
     });

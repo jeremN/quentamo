@@ -50,10 +50,16 @@ if 'Groom' in scene.objects:
     assert hair.parent==rig and hair.parent_bone=='head'
     print('Groom',len(hair.data.curves))
     assert len(hair.data.curves)>0
+    fringe = int(scene.objects['Fibres'].get('hairline', 0))
+    if fringe:
+        assert 0 < fringe * 7 < len(hair.data.curves)
+        assert 0 < hair.data.attributes['radius'].data[len(hair.data.points)-9].value < .000036
+        print('Hairline curves', fringe * 7)
     for frame in (0,50,175):
         scene.frame_set(frame)
-        root=hair.matrix_world @ hair.data.points[0].position
-        assert (root-rig.matrix_world @ rig.pose.bones['head'].head).length<.4
+        for index in (0, len(hair.data.points)-9):
+            root=hair.matrix_world @ hair.data.points[index].position
+            assert (root-rig.matrix_world @ rig.pose.bones['head'].head).length<.4
 for frame in (0,132,202):
     scene.frame_set(frame)
     for side in ('L','R'):
