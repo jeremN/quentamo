@@ -237,3 +237,23 @@ EXPORT=1 node tools/beard-preview.js Beard
 blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- /tmp/Beard.glb /tmp/Beard.blend
 blender -b /tmp/Beard.blend -t 4 --python-exit-code 1 -P tools/validate_skin.py -P tools/validate_scene.py -P tools/validate_beard.py
 ```
+
+### Maillage fin pour les gros plans
+
+Ouvrir `/?preset=cinema&view=hand` ou choisir **Look → Complexion → Skin mesh → Fine · 4×**. Utiliser **Pin reference** avant de changer de mode pour comparer les contours au même instant. **Skin detail** règle séparément la résolution des textures. Le profil [Cinema](public/cinema.json) combine le maillage fin et les cartes de normales et de rugosité 4K. Les profils existants restent en mode Standard.
+
+Chaque triangle visible de la peau donne quatre triangles. Les nouveaux points suivent les tangentes de la surface au repos. Les sommets d’origine restent en place, notamment ceux des paupières et des lèvres. Les déformations ont chacune un champ de normales calculé sur le maillage fin. Les 42 clés de peau du profil Cinema couvrent le visage et le corps. Le nombre de triangles dépend des vêtements, qui masquent une partie du corps. Ce réglage augmente la mémoire vidéo et le temps de reconstruction.
+
+Les GLB fins utilisent les accesseurs creux de glTF 2.0 pour les déformations localisées. Les textures et les courbes d’animation conservent leurs données. Le convertisseur Blender garde une subdivision supplémentaire au rendu sur cette peau. Pour un lecteur qui ne gère pas les accesseurs creux, choisir Standard.
+
+Pour vérifier les coutures et les normales puis convertir la démonstration depuis un studio local sur le port 5173, lancer les commandes suivantes.
+
+```sh
+node tools/refine.js
+URL='http://127.0.0.1:5173/?preset=cinema&view=hand' EXPORT=1 node tools/flex-preview.js Cinema
+node tools/load-fine.js /tmp/Cinema.glb
+blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- /tmp/Cinema.glb /tmp/Cinema.blend
+blender -b /tmp/Cinema.blend -t 4 --python-exit-code 1 -P tools/validate_refine.py -P tools/validate_flex.py -P tools/validate_skin.py
+```
+
+Le test `node tools/sparse.js chemin/vers/source.glb` prend un GLB dense issu de l’exporteur Three.js avant compression et vérifie la restitution de chaque valeur ainsi que les images embarquées.

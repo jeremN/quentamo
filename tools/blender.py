@@ -24,7 +24,7 @@ for o in bpy.context.scene.objects:
         name=o.active_material.name
         if name in bpy.data.objects and bpy.data.objects[name].type=='EMPTY':
             channel=bpy.data.objects[name]
-            for prop in ('guides','sheen','hairline'):
+            for prop in ('guides','sheen','hairline','refinedSkin'):
                 if prop in channel:
                     o[prop]=channel[prop]
             channel.name=name+' channel'
@@ -372,7 +372,8 @@ if 'Cornea' in bpy.data.objects:
         smooth.levels=0
         smooth.quality=2
         smooth.use_limit_surface=False
-        smooth.render_levels=2
+        # Fine GLBs already carry one level of curved skin triangles.
+        smooth.render_levels=1 if obj.get('refinedSkin') else 2
         smooth.boundary_smooth='PRESERVE_CORNERS'
         smooth.uv_smooth='PRESERVE_BOUNDARIES'
         obj.data.polygons.foreach_set("use_smooth",[True]*len(obj.data.polygons))

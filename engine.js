@@ -1,3 +1,4 @@
+import { sparseMorphs } from "./sparse.js";
 import { refineSkin } from "./refine.js";
 import { handShapes } from "./hands.js";
 import { deltoidShapes } from "./shoulder.js";
@@ -475,11 +476,12 @@ export async function initialize() {
         const animations = animated ? [clip(reel)] : [];
         reset();
         group.updateMatrixWorld(true);
-        return new GLTFExporter().parseAsync(group, {
+        const buffer = await new GLTFExporter().parseAsync(group, {
           binary: true,
           animations,
           trs: true,
         });
+        return p.skinMesh === "fine" ? sparseMorphs(buffer) : buffer;
       },
     };
   };
