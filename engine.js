@@ -1,3 +1,4 @@
+import { refineSkin } from "./refine.js";
 import { handShapes } from "./hands.js";
 import { deltoidShapes } from "./shoulder.js";
 import { jointShapes } from "./joints.js";
@@ -406,6 +407,10 @@ export async function initialize() {
       );
       mesh.normalizeSkinWeights();
       if (label === "Skin") separateJaw(g, rig, skeleton);
+      if (label === "Skin" && p.skinMesh === "fine") {
+        refineSkin(g, src, skeleton);
+        mesh.userData.refinedSkin = true;
+      }
       mesh.bind(skeleton, new T.Matrix4());
       mesh.frustumCulled = false;
       group.add(mesh);

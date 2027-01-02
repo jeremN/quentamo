@@ -128,6 +128,7 @@ const panels = {
         ["Porcelain", "Sand", "Umber", "Espresso", "Honey", "Weathered"],
       ],
       ["tone", "Skin tint", "color"],
+      ["skinMesh", "Skin mesh", { base: "Standard", fine: "Fine · 4×" }],
       ["surfaceQuality", "Skin detail", { standard: "2K", portrait: "4K" }],
       ["pores", "Microrelief", 0, 100],
       ["gloss", "Skin sheen", 0, 100],
@@ -833,13 +834,14 @@ async function start() {
       "backlight",
       "beard",
       "flex",
+      "cinema",
     ].includes(preset)
   ) {
     const response = await fetch("./" + preset + ".json");
     if (!response.ok) throw new Error("Cannot load preset");
     p = { ...base, ...(await response.json()) };
     history = [p];
-    if (preset === "flex") {
+    if (preset === "flex" || preset === "cinema") {
       view = "flexView";
       tab = "Pose";
       clock = 2;

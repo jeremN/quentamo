@@ -64,6 +64,7 @@ export const defaults = {
   translucency: 62,
   perfusion: 34,
   surfaceQuality: "standard",
+  skinMesh: "base",
   gloss: 38,
   flush: 40,
 };
