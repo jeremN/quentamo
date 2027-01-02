@@ -24,7 +24,7 @@ for o in bpy.context.scene.objects:
         name=o.active_material.name
         if name in bpy.data.objects and bpy.data.objects[name].type=='EMPTY':
             channel=bpy.data.objects[name]
-            for prop in ('guides','sheen','hairline','refinedSkin'):
+            for prop in ('guides','sheen','hairline','fineHairs','refinedSkin'):
                 if prop in channel:
                     o[prop]=channel[prop]
             channel.name=name+' channel'
@@ -240,15 +240,29 @@ for ribbon in ('Fibres','Beard'):
     phase=rng.uniform(0,6.28,(count,children,1,1))
     paths=spine[:,None]+span[:,None]*offset
     paths+=(.00013*u if facial else .00036*(.4+u))*noise*np.sin(5*u+phase)
+    fringe=int(fibres.get("hairline",0))
+    if 0 < fringe <= count:
+        # Keep child roots close to the skin, allowing more separation at the tip.
+        guide=spine[-fringe:,None]
+        paths[-fringe:]=guide+(paths[-fringe:]-guide)*(.12+.88*u)
     curves=bpy.data.hair_curves.new('Combed strands')
     curves.add_curves([steps]*(count*children))
     curves.attributes['position'].data.foreach_set('vector',paths.astype(np.float32).ravel())
     radius=curves.attributes.new('radius','FLOAT','POINT')
     widths=rng.uniform(.000035,.000068,(count,children,1,1))*(1-.88*u**2)
     # Finer, shorter transition strands along the swept hairline.
-    fringe=int(fibres.get("hairline",0))
     if 0 < fringe <= count:
-        widths[-fringe:] *= .52
+        # Read actual widths from the exported guide pairs, including the fine hairs.
+        guide_width=np.linalg.norm(span[-fringe:,0],axis=1)
+        widths[-fringe:] *= np.clip(guide_width/.00034,.20,.52)[:,None,None,None]
+        eye_right=rig.matrix_world @ rig.pose.bones['eye.R'].head
+        span_eye=(eye-eye_right).length*.5
+        focus=eye.lerp(eye_right,.125)+Vector((0,.35,1.9))*span_eye
+        offset=Vector((.26,-1,.22))*span_eye*9.6
+        detail=place(bpy.data.cameras.new("Hairline detail"),focus+offset)
+        detail.rotation_euler=(-offset).to_track_quat('-Z','Y').to_euler()
+        detail.data.lens=64
+        detail.data.clip_start=.01
     radius.data.foreach_set('value',widths.astype(np.float32).ravel())
     strands=bpy.data.objects.new('Beard groom' if facial else 'Groom',curves)
     scene.collection.objects.link(strands)
@@ -335,6 +349,31 @@ for ribbon in ('Fibres','Beard'):
     pigment=nodes.new('ShaderNodeBsdfDiffuse')
     pigment.inputs['Color'].default_value=tuple(max(.004,c*.026) for c in tint[:3])+(1,)
     pigment.inputs['Roughness'].default_value=.65
+    if fringe:
+        # Modulate both pigment lobes coherently along each native curve.
+        info=nodes.new('ShaderNodeHairInfo')
+        info.location=(-840,280)
+        variation=nodes.new('ShaderNodeMath')
+        variation.operation='MULTIPLY_ADD'
+        variation.inputs[1].default_value=.65
+        variation.inputs[2].default_value=.56
+        variation.location=(-620,280)
+        tone=nodes.new('ShaderNodeMath')
+        tone.name='Root to tip'
+        tone.operation='MULTIPLY_ADD'
+        tone.inputs[1].default_value=.36
+        tone.location=(-410,190)
+        link=material.node_tree.links.new
+        link(info.outputs['Random'],variation.inputs[0])
+        link(info.outputs['Intercept'],tone.inputs[0])
+        link(variation.outputs[0],tone.inputs[2])
+        for i,shader in enumerate((surface,pigment)):
+            scale=nodes.new('ShaderNodeVectorMath')
+            scale.operation='SCALE'
+            scale.inputs[0].default_value=shader.inputs['Color'].default_value[:3]
+            scale.location=(-210,260-i*240)
+            link(tone.outputs[0],scale.inputs['Scale'])
+            link(scale.outputs[0],shader.inputs['Color'])
     mix=nodes.new('ShaderNodeMixShader')
     mix.inputs[0].default_value=.12+.14*sheen
     material.node_tree.links.new(pigment.outputs[0],mix.inputs[1])

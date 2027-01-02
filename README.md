@@ -257,3 +257,21 @@ blender -b /tmp/Cinema.blend -t 4 --python-exit-code 1 -P tools/validate_refine.
 ```
 
 Le test `node tools/sparse.js chemin/vers/source.glb` prend un GLB dense issu de l’exporteur Three.js avant compression et vérifie la restitution de chaque valeur ainsi que les images embarquées.
+
+### Implantation de la coupe Swept
+
+Ouvrir `/?preset=swept` pour voir [le profil Swept](public/swept.json) ou `/hairline.html` pour utiliser le [comparateur](public/hairline.html). Dans **Look → Hair**, le bouton **Inspect hairline** cadre la ligne frontale. Utiliser **Portrait** pour revenir au visage entier. La vue rapprochée est disponible pour toutes les coiffures.
+
+Sur la coupe Swept, **Hairline** règle la densité des guides de transition. **Hairline softness** étend la zone de transition et ajoute des cheveux courts et fins. Chaque follicule conserve sa trajectoire lorsque seule la densité augmente. La projection utilise la peau sculptée et la couverture de la coiffure au repos. Les racines suivent ensuite l’os de tête. Ce procédé ne simule pas les collisions entre les cheveux et le front pendant les expressions.
+
+Le convertisseur Blender crée sept brins par guide de cuir chevelu. La largeur de chaque guide détermine le rayon des cheveux de transition et leur écartement est limité à la racine. Le matériau des courbes fait varier la teinte selon le brin et la distance à la racine. La caméra **Hairline detail** est disponible en complément des caméras de la séquence.
+
+Pour reproduire les contrôles avec le serveur local sur le port 5173, utiliser les commandes suivantes.
+
+```sh
+node tools/hairline.js
+node tools/guides.js
+URL='http://127.0.0.1:5173/?preset=swept' EXPORT=1 node tools/portrait.js Swept
+blender -b -t 4 --python-exit-code 1 -P tools/blender.py -- /tmp/Swept.glb /tmp/Swept.blend
+blender -b /tmp/Swept.blend -t 3 --python-exit-code 1 -P tools/validate_hairline.py -P tools/validate_skin.py -P tools/validate_scene.py
+```
