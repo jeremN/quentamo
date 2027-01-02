@@ -3,6 +3,7 @@ import { fringe } from "./hairline.js";
 import * as T from "three";
 const V = T.Vector3;
 export function groom(hair, packed, settings, rig, skin) {
+  const swept = settings.hair === "short04";
   const roots = fringe(skin, hair, rig, settings);
   const a = hair.geometry.attributes,
     index = hair.geometry.index.array;
@@ -71,12 +72,16 @@ export function groom(hair, packed, settings, rig, skin) {
     if (points[0].p.z < points[8].p.z) points.reverse();
     const loose = random() < settings.flyaways / 500;
     const lift =
+      (swept ? Math.min(0.78, length / 0.052) : 1) *
       (0.0006 +
         random() * 0.003 +
         (Math.min(0.01, length * 0.12) * settings.volume) / 100) *
       (loose ? 1.9 : 1);
-    const width = (0.00018 + random() * 0.00033) * (loose ? 0.55 : 1);
-    const light = 0.62 + 1.62 * random() ** 2;
+    const width =
+      (swept ? 0.46 : 1) * (0.00018 + random() * 0.00033) * (loose ? 0.55 : 1);
+    const light = swept
+      ? 1.1 + 1.1 * random() ** 2
+      : 0.62 + 1.62 * random() ** 2;
     const wave = random() * Math.PI * 2;
     for (let j = 0; j < 9; j++) {
       const t = j / 8,
@@ -99,7 +104,8 @@ export function groom(hair, packed, settings, rig, skin) {
           .addScaledVector(n, h)
           .addScaledVector(
             side,
-            (edge ? radius : -radius) + 0.00085 * Math.sin(5 * t + wave),
+            (edge ? radius : -radius) +
+              (swept ? 0.00041 : 0.00085) * Math.sin(5 * t + wave),
           )
           .toArray(xyz, idx * 3);
         normal.toArray(normals, idx * 3);
@@ -117,8 +123,8 @@ export function groom(hair, packed, settings, rig, skin) {
   }
   const head = hair.skeleton.bones.indexOf(rig.head.bone);
   for (const path of roots) {
-    const width = 0.000055 + random() * 0.000085;
-    const light = 2.1 + random() * 2.2;
+    const width = path.radius;
+    const light = path.pigment;
     for (let j = 0; j < 9; j++) {
       const t = j / 8,
         v = used + j * 2;
@@ -136,8 +142,8 @@ export function groom(hair, packed, settings, rig, skin) {
         normal.toArray(normals, i * 3);
         // Sample the opaque interior of the short04 crown.
         uv[i * 2] = 0.5;
-        uv[i * 2 + 1] = 0.87 - 0.13 * t;
-        colors.fill(light, i * 3, i * 3 + 3);
+        uv[i * 2 + 1] = 0.82 - 0.08 * t;
+        colors.fill(light * (1.7 - 0.94 * t), i * 3, i * 3 + 3);
         bones[i * 4] = head;
         weights[i * 4] = 1;
       }
@@ -169,6 +175,7 @@ export function groom(hair, packed, settings, rig, skin) {
     settings.strandSheen,
   );
   obj.userData.hairline = roots.length;
+  obj.userData.fineHairs = roots.filter((path) => path.fine).length;
   obj.userData.guides = used / 18;
   return obj;
 }

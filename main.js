@@ -173,6 +173,7 @@ const panels = {
       ["strandSheen", "Fibre sheen", 0, 100],
       ["fibres", "Strand density", 0, 100],
       ["hairline", "Hairline · Swept", 0, 100],
+      ["hairSoftness", "Hairline softness", 0, 100],
       ["volume", "Lift", 0, 100],
       ["flyaways", "Flyaways", 0, 100],
       ["sway", "Tail motion", 0, 100],
@@ -335,8 +336,16 @@ function fields() {
     div.className = "section";
     div.innerHTML = "<h3>" + section + "</h3>";
     $("fields").append(div);
+    if (section === "Hair" && p.hair !== "none") {
+      const button = document.createElement("button");
+      button.id = "hairView";
+      button.textContent = "Inspect hairline";
+      button.onclick = () => setView("hairView");
+      div.prepend(button);
+    }
     for (const [k, label, min = -100, max = 100, left, right] of rows) {
-      if (k === "hairline" && p.hair !== "short04") continue;
+      if (["hairline", "hairSoftness"].includes(k) && p.hair !== "short04")
+        continue;
       if (
         ["sway", "contact"].includes(k) &&
         !["ponytail01", "braid01"].includes(p.hair)
@@ -456,10 +465,12 @@ key.shadow.camera.near = 0.1;
 key.shadow.camera.far = 12;
 function frameLight() {
   if (!current) return;
-  const size = ["eyes", "lipsView", "face"].includes(view) ? 0.46 : 1.28;
+  const size = ["eyes", "lipsView", "face", "hairView"].includes(view)
+    ? 0.46
+    : 1.28;
   key.target.position.set(
     0,
-    ["eyes", "lipsView", "face"].includes(view)
+    ["eyes", "lipsView", "face", "hairView"].includes(view)
       ? current.rig["eye.L"].origin.y - 0.08
       : p.height / 200,
     0,
@@ -491,6 +502,17 @@ function isDetail(v) {
   return v === "eyes" || v === "lipsView";
 }
 function detailFocus() {
+  if (view === "hairView") {
+    const head = current.rig.head;
+    const eye = current.rig["eye.L"].origin;
+    return head.bone.localToWorld(
+      eye
+        .clone()
+        .addScaledVector(new T.Vector3(-0.25, 1.9, -0.35), eye.x)
+        .sub(head.origin)
+        .applyQuaternion(head.rot.clone().invert()),
+    );
+  }
   if (view === "handView")
     return current.rig["finger3-1.L"].bone
       .getWorldPosition(new T.Vector3())
@@ -518,6 +540,21 @@ function setView(v) {
   if (!current) return;
   frameLight();
   const target = current.rig["eye.L"].origin;
+  if (v === "hairView") {
+    current.pose(p, scrubbing ? clock : null);
+    const focus = detailFocus();
+    controls.target.copy(focus);
+    camera.position
+      .copy(focus)
+      .add(
+        new T.Vector3(0.26, 0.22, 1).multiplyScalar(
+          target.x * 9.6 * Math.max(1, 1.16 / camera.aspect),
+        ),
+      );
+    controls.update();
+    dirty = true;
+    return;
+  }
   if (v === "handView") {
     current.pose(p, scrubbing ? clock : null);
     const focus = detailFocus();
@@ -667,7 +704,7 @@ function render() {
   $("timeline").value = clock;
   $("stamp").textContent = clock.toFixed(2) + " s";
   current.pose(p, scrubbing ? clock : null);
-  if (isDetail(view) || view === "handView") {
+  if (isDetail(view) || view === "handView" || view === "hairView") {
     const shift = detailFocus().sub(controls.target);
     camera.position.add(shift);
     controls.target.add(shift);
@@ -835,6 +872,7 @@ async function start() {
       "beard",
       "flex",
       "cinema",
+      "swept",
     ].includes(preset)
   ) {
     const response = await fetch("./" + preset + ".json");
@@ -862,6 +900,18 @@ async function start() {
   else if (preset === "braid") view = "rear";
   if (new URLSearchParams(location.search).get("view") === "hand")
     view = "handView";
+  if (
+    preset === "swept" ||
+    new URLSearchParams(location.search).get("view") === "hair"
+  ) {
+    tab = "Look";
+    view = "hairView";
+    fields();
+    const button = $("hairView");
+    if (button)
+      $("fields").scrollTop =
+        button.parentElement.offsetTop - $("fields").offsetTop;
+  }
   await update(true);
   for (const b of document.querySelectorAll("button,input,select"))
     b.disabled = false;

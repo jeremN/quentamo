@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { MathUtils, Vector3 } from "three";
 
 // Project only the forehead into a small depth buffer in head-local millimetres.
 // Recompute after morphing to keep roots attached across head shapes.
@@ -63,7 +63,10 @@ function depth(mesh, eye, scale, mask, side = 0) {
         map[k] = Math.max(map[k], p.z * (1 - b - c) + q.z * b + r.z * c);
       }
   }
-  return (x, y) => map[y * 141 + x + 70];
+  return (x, y) =>
+    Math.abs(x) <= 70 && y >= 12 && y <= 110
+      ? map[y * 141 + x + 70]
+      : -Infinity;
 }
 
 export function fringe(skin, hair, rig, p) {
@@ -72,116 +75,110 @@ export function fringe(skin, hair, rig, p) {
   const eye = rig["eye.L"].origin.clone(),
     scale = 30 / eye.x;
   eye.x = 0;
-  const face = depth(skin, eye, scale),
-    cap = depth(hair, eye, scale, opacity(hair.material.map.image));
   const paths = [];
-  let seed = 2179;
-  const rand = () =>
-    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let x = -62; x <= 62; x++) {
-    let y = Math.max(23, Math.round(51 - Math.max(0, Math.abs(x) - 34) * 1.1));
-    while (y < 95 && !(face(x, y) > -20 && cap(x, y) >= face(x, y))) y++;
-    if (y === 95) continue;
-    const n = Math.floor(p.hairline * p.fibres * 0.00155 + rand());
-    for (let j = 0; j < n; j++) {
-      const root =
-        y + 0.9 - 3.2 * rand() ** 2 - 0.7 * Math.sin(x * 0.45) - rand();
-      const length = 9 + rand() * 7,
-        bend = rand() * 4 - 2,
-        sweep = rand() * 3 - 1.2 - x * 0.045;
-      const lift = 0.45 + rand() * 1.05,
-        offset = rand() - 0.5;
-      const path = [];
-      for (let k = 0; k < 9; k++) {
-        const t = k / 8,
-          xx = x + offset + sweep * t + bend * Math.sin(t * Math.PI),
-          yy = root + t * length;
-        const u = Math.floor(xx),
-          v = Math.floor(yy);
-        const sample = (a, b) => Math.max(face(a, b), cap(a, b));
-        const z =
-          (1 - yy + v) *
-            ((1 - xx + u) * sample(u, v) + (xx - u) * sample(u + 1, v)) +
-          (yy - v) *
-            ((1 - xx + u) * sample(u, v + 1) + (xx - u) * sample(u + 1, v + 1));
-        if (
-          !Number.isFinite(z) ||
-          z < -22 ||
-          Math.abs(z - face(Math.round(xx), Math.round(yy))) > 8
-        )
-          break;
-        const point = new Vector3(
-          xx,
-          yy,
-          z + lift * Math.sin(t * Math.PI) - 0.14,
-        )
-          .divideScalar(scale)
-          .add(eye);
-        if (k && point.distanceTo(path[k - 1]) > 0.006) break;
-        path.push(point);
-      }
-      if (path.length === 9) paths.push(path);
+  const mask = opacity(hair.material.map.image);
+  const softness = p.hairSoftness * 0.01;
+  // Each follicle has its own stable random stream. Changing density
+  // reveals additional hairs without moving the ones already present.
+  for (const side of [0, -1, 1]) {
+    const face = depth(skin, eye, scale, null, side);
+    const cap = depth(hair, eye, scale, mask, side);
+    const at = (map, u, v) => (side ? map(-v, u) : map(u, v));
+    const valid = (u, v) =>
+      at(face, u, v) > (side ? 43 : -21) && at(cap, u, v) >= at(face, u, v);
+    const first = side ? 21 : -60,
+      last = side ? 95 : 60;
+    const edge = new Map();
+    for (let u = first; u <= last; u++) {
+      let v = side
+        ? -57
+        : Math.max(27, Math.round(51 - Math.max(0, Math.abs(u) - 34) * 1.1));
+      const end = side ? 0 : 95;
+      while (v < end && !(valid(u, v) && (valid(u, v + 1) || valid(u, v + 2))))
+        v++;
+      if (v < end) edge.set(u, v);
     }
-  }
-  for (const side of [-1, 1]) {
-    const skinSide = depth(skin, eye, scale, null, side);
-    const hairSide = depth(
-      hair,
-      eye,
-      scale,
-      opacity(hair.material.map.image),
-      side,
-    );
-    for (let row = 21; row <= 95; row++) {
-      let edge = 57;
-      while (
-        edge > 0 &&
-        !(
-          skinSide(edge, row) > 43 && hairSide(edge, row) >= skinSide(edge, row)
-        )
-      )
-        edge--;
-      if (!edge || hairSide(edge, row) - skinSide(edge, row) > 6) continue;
-      const count = Math.floor(p.hairline * p.fibres * 0.00175 + rand());
-      for (let j = 0; j < count; j++) {
-        const forward = 0.35 + 3.9 * rand() ** 2 + 0.65 * Math.sin(row * 0.32);
-        const length = 4 + rand() * 8;
-        const rise = 2.3 + rand() * 4;
-        const curl = rand() * 2.2 - 1.1;
-        const lift = 0.38 + rand() * 0.84;
-        const start = row + rand() - 0.5;
+    for (const [u, border] of edge) {
+      const neighbors = [-2, -1, 0, 1, 2]
+        .map((d) => edge.get(u + d) ?? border)
+        .sort((a, b) => a - b);
+      const line = MathUtils.lerp(border, neighbors[2], 0.64);
+      const density = p.hairline * p.fibres * (side ? 0.00165 : 0.00225);
+      for (let j = 0; j < Math.ceil(density); j++) {
+        let seed =
+          Math.imul(u + 100 + side * 211, 747796405) ^
+          Math.imul(j + 13, 2891336453);
+        const rand = () => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        rand();
+        rand();
+        if (j + rand() >= density) continue;
+        // Interleave shorter, finer hairs with terminal follicles. Keep
+        // their emergence correlated in loose groups along the border.
+        const group =
+          Math.sin(u * 0.39 + side) + 0.55 * Math.sin(u * 0.13 + 1.3);
+        const fine = rand() < 0.44 * softness;
+        const spread = (side ? 3.4 : 4.6) * softness;
+        const start =
+          line -
+          0.45 -
+          rand() ** 2 * (1.9 + spread) -
+          softness * (group * 0.85 + (fine ? 1.5 : 0));
+        const offset = rand() - 0.5;
+        const reach =
+          (fine ? 3.4 + rand() * 5 : 8 + rand() * 7) * (side ? 0.77 : 1);
+        const drift = side
+          ? 2 + rand() * 4
+          : 1.55 - u * 0.054 + group * 1.35 + (rand() - 0.5) * 2;
+        const bend = (rand() - 0.5) * (fine ? 3.6 : 1.85) + group * 0.38;
+        const lift = 0.48 + rand() * (fine ? 0.55 : 1.08);
         const path = [];
         for (let k = 0; k < 9; k++) {
           const t = k / 8,
             arc = Math.sin(t * Math.PI);
-          const x = edge + forward - length * t;
-          const y = start + rise * t + curl * arc;
-          const u = Math.floor(x),
-            v = Math.floor(y);
-          const sample = (a, b) => Math.max(skinSide(a, b), hairSide(a, b));
+          const a = u + offset + drift * t + bend * arc,
+            b = start + t * reach;
+          const x = side ? -b : a,
+            y = side ? a : b;
+          const i = Math.floor(x),
+            l = Math.floor(y);
+          function sample(dx, dy) {
+            const skinDepth = face(i + dx, l + dy);
+            // Roots emerge from the skin even under overlapping hair cards.
+            const gap = cap(i + dx, l + dy) - skinDepth;
+            return (
+              skinDepth +
+              MathUtils.clamp(gap, 0, 5) * MathUtils.smoothstep(t, 0, 0.53)
+            );
+          }
           const z =
-            (v + 1 - y) *
-              ((u + 1 - x) * sample(u, v) + (x - u) * sample(u + 1, v)) +
-            (y - v) *
-              ((u + 1 - x) * sample(u, v + 1) + (x - u) * sample(u + 1, v + 1));
-          const surface = skinSide(Math.round(x), Math.round(y));
-          if (
-            !Number.isFinite(z) ||
-            surface < 42 ||
-            Math.abs(z - surface) > (k ? 6 : 1.6)
-          )
-            break;
-          const point = new Vector3(
-            side * (z + lift * arc - 0.14),
-            y - 44,
-            x - 40,
+            MathUtils.lerp(
+              MathUtils.lerp(sample(0, 0), sample(1, 0), x - i),
+              MathUtils.lerp(sample(0, 1), sample(1, 1), x - i),
+              y - l,
+            ) +
+            lift * arc -
+            0.09 +
+            0.18 * t;
+          if (!Number.isFinite(z) || z < (side ? 42 : -24)) break;
+          const point = (
+            side ? new Vector3(side * z, y - 44, x - 40) : new Vector3(x, y, z)
           )
             .divideScalar(scale)
             .add(eye);
-          if (k && point.distanceTo(path[k - 1]) > 0.004) break;
+          if (k && point.distanceTo(path[k - 1]) > (side ? 0.004 : 0.005))
+            break;
           path.push(point);
         }
-        if (path.length === 9) paths.push(path);
+        if (path.length === 9) {
+          path.fine = fine;
+          path.radius =
+            (fine ? 0.032 + rand() * 0.023 : 0.048 + rand() * 0.039) / scale;
+          path.pigment = (fine ? 7.8 : 3.5) * (0.75 + rand() * 0.85);
+          paths.push(path);
+        }
       }
     }
   }

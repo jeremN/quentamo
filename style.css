@@ -601,3 +601,15 @@ p {
     padding: 6px;
   }
 }
+#hairView {
+  float: right;
+  font-size: 11px;
+  color: #cec6ff;
+  height: 24px;
+  padding: 0 7px;
+  margin-top: -5px;
+  background: #37334e;
+}
+#hairView:hover {
+  background: #494266;
+}

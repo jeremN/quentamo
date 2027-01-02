@@ -49,6 +49,7 @@ export const defaults = {
   fibres: 65,
   strandSheen: 64,
   hairline: 64,
+  hairSoftness: 65,
   sway: 72,
   contact: 100,
   volume: 62,
